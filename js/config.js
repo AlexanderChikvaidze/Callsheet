@@ -4,12 +4,13 @@
 //     (Firebase console → Project settings → General → Your apps → Web app)
 // ─────────────────────────────────────────────────────────────
 export const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.firebasestorage.app",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000",
+  apiKey: "AIzaSyDd0phTn315_V1kil9sGMzxomD1sVw8vdc",
+  authDomain: "networking-cbec3.firebaseapp.com",
+  projectId: "networking-cbec3",
+  storageBucket: "networking-cbec3.firebasestorage.app",
+  messagingSenderId: "877382014126",
+  appId: "1:877382014126:web:b4dd553134afacb0d4093f",
+  measurementId: "G-4EBNSLT9KX",
 };
 
 // false = free Spark plan, no credit card. Photos are compressed and saved in Firestore,
