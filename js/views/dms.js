@@ -75,18 +75,20 @@ export function renderDMs(view, ctx, id) {
     markRead();
     const head = h("header", { class: "chat-head" },
       h("a", { class: "icon-btn only-mobile", href: "#/dm" }, icon("back")),
-      h("button", { class: "plain row gap-s", onclick: () => openProfileCard(o.id) }, avatar(o, 30), h("h2", {}, o.name)),
-      h("span", { class: "mono dim small" }, `@${o.handle || ""}`));
+      h("button", { class: "plain row gap-s dm-who", onclick: () => openProfileCard(o.id) }, avatar(o, 32), h("div", { class: "left" }, h("h2", {}, o.name), h("div", { class: "dim small" }, `@${o.handle || ""}`))));
     mountChat(pane, ctx, {
       col: collection(db, "dms", id, "messages"),
-      head, placeholder: `Message ${o.name.split(" ")[0]}`, emptyTitle: `This is the start of your conversation with ${o.name}`,
+      head, placeholder: "Message…", bubbles: true,
+      seenAt: () => (state.dms || []).find((x) => x.id === id)?.read?.[o.id],
+      emptyEl: h("div", { class: "dm-hello" }, avatar(o, 88), h("h3", {}, o.name), h("div", { class: "dim" }, `@${o.handle || ""}`),
+        h("a", { class: "btn sm", href: `#/u/${o.handle}` }, "View profile")),
       onSent: (m) => updateDoc(ref, {
         lastMessage: (m.text || "Sent a photo").slice(0, 120), lastSender: ctx.uid,
         updatedAt: serverTimestamp(), [`read.${ctx.uid}`]: serverTimestamp(),
       }).catch(fail),
     });
     // Mark read whenever a new message arrives while open
-    const onChange = () => { const cur = (state.dms || []).find((x) => x.id === id); if (cur && isUnread(cur, ctx.uid)) markRead(); };
+    const onChange = () => { const cur = (state.dms || []).find((x) => x.id === id); if (cur && isUnread(cur, ctx.uid)) markRead(); pane.redrawChat?.(); };
     document.addEventListener("dms-changed", onChange);
     ctx.track(() => document.removeEventListener("dms-changed", onChange));
   })();
