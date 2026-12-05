@@ -58,7 +58,7 @@ export function createServerModal() {
   const m = modal({
     title: "New server",
     body: h("div", { class: "stack" }, field("Name", name), field("Description", desc),
-      h("label", { class: "check" }, pub, h("span", {}, h("b", {}, "Public"), " — anyone at school can find it in Discover and read along. Private servers are invite-only."))),
+      h("label", { class: "check" }, pub, h("span", {}, h("b", {}, "Public"), " — anyone can find it in Discover and read along. Private servers are invite-only."))),
     actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), go],
   });
 }
