@@ -16,6 +16,7 @@ export const storage = S.getStorage(app);
 
 export const {
   GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider, deleteUser,
   sendEmailVerification, sendPasswordResetEmail, onAuthStateChanged, signOut, updateProfile,
 } = A;
 
