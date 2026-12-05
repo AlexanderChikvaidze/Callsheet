@@ -1,6 +1,7 @@
 // Users: cache, profile form, profile card, notifications.
 import {
-  db, doc, getDoc, runTransaction, serverTimestamp, collection, addDoc, uploadFile,
+  db, auth, doc, getDoc, getDocs, runTransaction, serverTimestamp, collection, addDoc, uploadFile, query, where, writeBatch, arrayRemove,
+  GoogleAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider, deleteUser, signOut,
 } from "./fb.js";
 import { h, icon, avatar, modal, field, select, chips, compressImage, pickFile, safeUrl, busy, fail, toast } from "./ui.js";
 import { CITIES, CRAFTS } from "./config.js";
@@ -98,7 +99,93 @@ export function editProfileModal(me) {
     try { await saveProfile(me.id, form, me); m.close(); toast("Profile saved"); }
     catch (e) { fail(e); busy(save, false); }
   } }, "Save");
-  const m = modal({ title: "Edit profile", body: form.el, cls: "wide", actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save] });
+  const m = modal({
+    title: "Edit profile", cls: "wide",
+    body: h("div", {}, form.el,
+      h("button", { class: "linkish danger-t delete-acc", onclick: () => { m.close(); deleteAccountModal(me); } }, "Delete account")),
+    actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save],
+  });
+}
+
+// ── Delete account ────────────────────────────────────────────
+export function deleteAccountModal(me) {
+  const user = auth.currentUser;
+  const isPassword = user.providerData.some((p) => p.providerId === "password");
+  const confirmInp = h("input", { placeholder: "Type DELETE", autocapitalize: "characters", autocomplete: "off" });
+  const pass = isPassword ? h("input", { type: "password", placeholder: "Your password", autocomplete: "current-password" }) : null;
+  const status = h("div", { class: "dim small" });
+  const go = h("button", { class: "btn danger", disabled: true, onclick: run }, "Delete my account");
+  confirmInp.addEventListener("input", () => { go.disabled = confirmInp.value.trim().toUpperCase() !== "DELETE"; });
+  const m = modal({
+    title: "Delete account",
+    body: h("div", { class: "stack" },
+      h("p", { class: "muted" }, "This permanently deletes your profile, posts, projects and the servers you own, and removes you from other servers. Messages you already sent to people stay in their chats. This can't be undone."),
+      pass ? field("Password", pass) : h("p", { class: "dim small" }, "You'll be asked to confirm with Google."),
+      field("To confirm, type DELETE", confirmInp),
+      status),
+    actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), go],
+  });
+
+  async function run() {
+    busy(go, true, "Deleting…");
+    try {
+      // 1. prove it's really you (Firebase requires a fresh login to delete)
+      status.textContent = "Confirming it's you…";
+      if (isPassword) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pass.value));
+      else await reauthenticateWithPopup(user, new GoogleAuthProvider());
+      // 2. remove your data
+      status.textContent = "Removing your posts, projects and servers…";
+      state.deleting = true;
+      await wipeUserData(me);
+      // 3. remove the login itself
+      status.textContent = "Deleting your login…";
+      await deleteUser(user);
+      m.close();
+      state.deleting = false;
+      toast("Your account was deleted");
+    } catch (e) {
+      state.deleting = false;
+      busy(go, false);
+      status.textContent = "";
+      if (e.code === "auth/wrong-password" || e.code === "auth/invalid-credential") fail(new Error("Wrong password."));
+      else fail(e);
+    }
+  }
+}
+
+async function wipeUserData(me) {
+  const uid = me.id;
+  const ops = [];  // collected deletes/updates, committed in chunks (batch limit is 500)
+  const del = (ref) => ops.push((b) => b.delete(ref));
+
+  const q = (col, field) => getDocs(query(collection(db, col), where(field, "==", uid)));
+  const [posts, projects, ownedServers, memberServers, notifs] = await Promise.all([
+    q("posts", "authorId"),
+    q("projects", "ownerId"),
+    q("servers", "ownerId"),
+    getDocs(query(collection(db, "servers"), where("members", "array-contains", uid))),
+    getDocs(collection(db, "users", uid, "notifications")),
+  ]);
+
+  posts.forEach((d) => del(d.ref));
+  projects.forEach((d) => del(d.ref));
+  for (const s of ownedServers.docs) {
+    (await getDocs(collection(s.ref, "channels"))).forEach((c) => del(c.ref));
+    if (s.data().inviteCode) del(doc(db, "invites", s.data().inviteCode));
+    del(s.ref);
+  }
+  const owned = new Set(ownedServers.docs.map((s) => s.id));
+  memberServers.forEach((s) => { if (!owned.has(s.id)) ops.push((b) => b.update(s.ref, { members: arrayRemove(uid) })); });
+  (me.applied || []).forEach((pid) => del(doc(db, "projects", pid, "applications", uid)));
+  notifs.forEach((d) => del(d.ref));
+  if (me.handle) del(doc(db, "handles", me.handle));
+  del(doc(db, "users", uid));   // last, so the rest can still check who you are
+
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(db);
+    ops.slice(i, i + 400).forEach((op) => op(b));
+    await b.commit();
+  }
 }
 
 export function linkRow(links = {}) {
