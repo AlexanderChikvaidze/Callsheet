@@ -17,7 +17,7 @@ function poster() {
   return h("section", { class: "poster" },
     h("div", { class: "poster-inner" },
       h("div", { class: "poster-brand" }, h("span", { class: "poster-logo" }, icon("slate")), SITE.name),
-      h("h1", { class: "wordmark" }, `The place where ${SITE.school} students make films together.`),
+      h("h1", { class: "wordmark" }, `Find your cast & crew.`),
       h("ul", { class: "poster-list" },
         h("li", {}, icon("slate"), h("span", {}, h("b", {}, "Find cast & crew. "), "Post your project and script, people apply for roles.")),
         h("li", {}, icon("servers"), h("span", {}, h("b", {}, "Chat with your team. "), "Every project gets its own group chat with channels.")),
