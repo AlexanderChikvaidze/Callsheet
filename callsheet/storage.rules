@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Callsheet — Storage rules. Everyone uploads only into their own folder.
+// Paths: avatars/{uid}/…, posts/{uid}/…, chat/{uid}/…, covers/{uid}/… (images), scripts/{uid}/… (PDF)
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{folder}/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && folder in ['avatars', 'posts', 'chat', 'covers', 'scripts']
+        && request.resource.size < 15 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || (folder == 'scripts' && request.resource.contentType == 'application/pdf'));
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
