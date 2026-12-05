@@ -9,8 +9,10 @@ import { openProfileCard } from "./people.js";
  * @param opts   { col, head, placeholder, canPost, lockedBar, canModerate, onSent(msg), emptyTitle }
  */
 export function mountChat(host, ctx, opts) {
-  const { col, head, placeholder = "Message", canPost = true, lockedBar, canModerate = false, onSent, emptyTitle = "No messages yet" } = opts;
-  const list = h("div", { class: "msgs" });
+  const { col, head, placeholder = "Message", canPost = true, lockedBar, canModerate = false, onSent, emptyTitle = "No messages yet",
+    bubbles = false, seenAt = null, emptyEl = null } = opts;
+  const list = h("div", { class: `msgs ${bubbles ? "bubbles" : ""}` });
+  let lastMsgs = [];
   const scroller = h("div", { class: "msgs-scroll" }, list);
   let atBottom = true, first = true;
   const seenIds = new Set();
@@ -25,10 +27,50 @@ export function mountChat(host, ctx, opts) {
   ctx.track(onSnapshot(query(col, orderBy("createdAt"), limitToLast(200)), (snap) => {
     const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
     msgs.forEach((m) => { m.isNew = !first && !seenIds.has(m.id); seenIds.add(m.id); });
-    draw(msgs);
+    lastMsgs = msgs;
+    (bubbles ? drawBubbles : draw)(msgs);
     if (atBottom || first) requestAnimationFrame(toBottom);
     first = false;
   }, (e) => list.replaceChildren(errorBox(e))));
+
+  // ── Instagram-style bubbles (DMs) ──
+  const GROUP = 5 * 60 * 1000, GAP = 60 * 60 * 1000;
+  const fmtTime = (ts) => {
+    const d = toDate(ts), now = new Date();
+    const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    if (d.toDateString() === now.toDateString()) return t;
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return `Yesterday ${t}`;
+    return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${t}`;
+  };
+  function drawBubbles(msgs) {
+    if (!msgs.length) { list.replaceChildren(emptyEl || empty(emptyTitle, "")); return; }
+    const out = [];
+    msgs.forEach((m, i) => {
+      const prev = msgs[i - 1], next = msgs[i + 1];
+      const t = toDate(m.createdAt);
+      if (!prev || t - toDate(prev.createdAt) > GAP) out.push(h("div", { class: "b-time" }, fmtTime(m.createdAt)));
+      const firstOf = !prev || prev.authorId !== m.authorId || t - toDate(prev.createdAt) > GROUP;
+      const lastOf = !next || next.authorId !== m.authorId || toDate(next.createdAt) - t > GROUP;
+      out.push(bubble(m, firstOf, lastOf));
+    });
+    const lastMine = [...msgs].reverse().find((m) => m.authorId === ctx.uid);
+    const seen = seenAt?.();
+    if (lastMine && msgs.at(-1) === lastMine && seen && toDate(seen) >= toDate(lastMine.createdAt)) out.push(h("div", { class: "b-seen" }, "Seen"));
+    list.replaceChildren(...out);
+  }
+  function bubble(m, firstOf, lastOf) {
+    const mine = m.authorId === ctx.uid;
+    const tap = (e) => { if (!e.target.closest("button,a")) e.currentTarget.classList.toggle("tools-on"); };
+    const content = [];
+    if (m.image) content.push(h("button", { class: "b-img plain", onclick: (e) => lightbox(e.currentTarget.querySelector("img")) },
+      h("img", { src: m.image.url, width: m.image.w, height: m.image.h, alt: "", loading: "lazy", onload: () => atBottom && toBottom() })));
+    if (m.text) content.push(h("div", { class: "bubble" }, linkify(m.text)));
+    return h("div", { class: `b-row ${mine ? "mine" : "theirs"} ${firstOf ? "first" : ""} ${lastOf ? "last" : ""} ${m.isNew ? "msg-new" : ""}`, onclick: mine ? tap : null, title: fmtTime(m.createdAt) },
+      !mine ? (lastOf ? h("button", { class: "b-av plain", onclick: () => openProfileCard(m.authorId) }, avatar({ ...m.author, id: m.authorId }, 28)) : h("span", { class: "b-av" })) : null,
+      h("div", { class: "b-stack" }, content),
+      mine ? h("button", { class: "b-unsend", onclick: async () => { if (await confirmBox("Unsend this message?", "Unsend")) deleteDoc(doc(col, m.id)).catch(fail); } }, "Unsend") : null);
+  }
 
   function draw(msgs) {
     if (!msgs.length) { list.replaceChildren(empty(emptyTitle, "Say something to get the take rolling.")); return; }
@@ -74,6 +116,9 @@ export function mountChat(host, ctx, opts) {
       tools,
     );
   }
+
+  // lets the DM view refresh "Seen" when the other person reads
+  host.redrawChat = () => bubbles && drawBubbles(lastMsgs);
 
   function composer() {
     let file = null;
