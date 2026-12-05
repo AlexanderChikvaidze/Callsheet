@@ -938,3 +938,4 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
 .card :is(input, textarea, select), .modal :is(input, textarea, select), .composer-bar textarea { background-color: var(--panel2); }
 .card input:focus, .modal input:focus, .card textarea:focus, .modal textarea:focus { background-color: var(--panel2); }
 .card .prefix span, .modal .prefix span { background: var(--hover); }
+.delete-acc { display: block; margin: 22px 0 0; font-size: 14px; }
