@@ -110,7 +110,9 @@ export function editProfileModal(me) {
 // ── Delete account ────────────────────────────────────────────
 export function deleteAccountModal(me) {
   const user = auth.currentUser;
-  const isPassword = user.providerData.some((p) => p.providerId === "password");
+  // If Google is linked, confirm with Google (no password needed); only ask for a password when there's no Google
+  const hasGoogle = user.providerData.some((p) => p.providerId === "google.com");
+  const isPassword = !hasGoogle && user.providerData.some((p) => p.providerId === "password");
   const confirmInp = h("input", { placeholder: "Type DELETE", autocapitalize: "characters", autocomplete: "off" });
   const pass = isPassword ? h("input", { type: "password", placeholder: "Your password", autocomplete: "current-password" }) : null;
   const status = h("div", { class: "dim small" });
