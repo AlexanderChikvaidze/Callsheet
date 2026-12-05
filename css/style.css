@@ -899,3 +899,37 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
   .call-cover { width: 52px; }
   .proj-meta > span { font-size: 13px; padding: 6px 12px; }
 }
+
+/* ── Instagram-style DMs ───────────────────────────────── */
+.msgs.bubbles { padding: 16px 16px 8px; gap: 2px; }
+.b-time { text-align: center; font-size: 12px; color: var(--dimmer); margin: 16px 0 8px; font-weight: 500; }
+.b-row { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
+.b-row.first { margin-top: 8px; }
+.b-row.mine { flex-direction: row-reverse; }
+.b-av { width: 28px; flex: none; display: block; }
+.b-stack { display: flex; flex-direction: column; gap: 2px; max-width: min(70%, 520px); min-width: 0; }
+.b-row.mine .b-stack { align-items: flex-end; }
+.bubble { padding: 8px 14px; border-radius: 22px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel2); color: var(--text); }
+.b-row.mine .bubble { background: var(--accent); color: #fff; }
+.b-row.mine .bubble a { color: #fff; text-decoration: underline; }
+.b-row.theirs .bubble a { color: var(--accent-text); }
+/* grouped corners: messages in a row hug each other */
+.b-row.theirs:not(.first) .bubble { border-top-left-radius: 6px; }
+.b-row.theirs:not(.last) .bubble { border-bottom-left-radius: 6px; }
+.b-row.mine:not(.first) .bubble { border-top-right-radius: 6px; }
+.b-row.mine:not(.last) .bubble { border-bottom-right-radius: 6px; }
+.b-img { display: block; max-width: 100%; cursor: zoom-in; }
+.b-img img { display: block; max-width: min(300px, 100%); max-height: 360px; width: auto; height: auto; border-radius: 18px; }
+.b-seen { text-align: right; font-size: 12px; color: var(--dim); margin: 4px 2px 0; animation: fade .4s ease; }
+.b-unsend { display: none; align-self: center; background: none; border: 0; color: var(--rec); font-size: 13px; padding: 0 6px; }
+.b-row.tools-on .b-unsend { display: block; animation: fade .2s ease; }
+@media (hover: hover) { .b-row.mine:hover .b-unsend { display: block; } }
+.b-row.msg-new.mine { animation: bubbleIn .42s var(--spring); transform-origin: bottom right; }
+.b-row.msg-new.theirs { animation: bubbleIn .42s var(--spring); transform-origin: bottom left; }
+@keyframes bubbleIn { from { opacity: 0; transform: translateY(10px) scale(.92); } }
+.dm-hello { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 30px 0; }
+.dm-hello h3 { margin: 10px 0 0; font-size: 19px; }
+.dm-hello .btn { margin-top: 10px; }
+.dm-who h2 { font-size: 15px; }
+.dm-who .small { margin-top: -1px; }
+.dm-view .chat-head { height: 64px; }
