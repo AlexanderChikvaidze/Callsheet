@@ -1,4 +1,4 @@
-/* Callsheet — clean, conventional dark UI */
+/* Project — styles */
 :root {
   /* Apple dark-mode system colors */
   --bg: #000000;
@@ -933,3 +933,8 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
 .dm-who h2 { font-size: 15px; }
 .dm-who .small { margin-top: -1px; }
 .dm-view .chat-head { height: 64px; }
+
+/* inputs inside cards and pop-ups need a lighter fill to be visible */
+.card :is(input, textarea, select), .modal :is(input, textarea, select), .composer-bar textarea { background-color: var(--panel2); }
+.card input:focus, .modal input:focus, .card textarea:focus, .modal textarea:focus { background-color: var(--panel2); }
+.card .prefix span, .modal .prefix span { background: var(--hover); }
