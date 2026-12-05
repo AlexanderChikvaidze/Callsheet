@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  CALLSHEET — configuration
+//  PROJECT — configuration
 //  1) Paste your Firebase web app config below
 //     (Firebase console → Project settings → General → Your apps → Web app)
 // ─────────────────────────────────────────────────────────────
@@ -19,22 +19,18 @@ export const firebaseConfig = {
 export const USE_STORAGE = false;
 
 export const SITE = {
-  name: "Callsheet",
-  school: "NYFA",
-  tagline: "Crew up. Cast up. Roll.",
+  name: "Project",
+  tagline: "Where filmmakers find their crew.",
 };
 
 // Leave empty to let anyone sign up.
-// Put your school's email domain(s) here to lock it to students, e.g. ["nyfa.edu"].
-// (Also uncomment the matching line in firestore.rules so it's enforced server-side.)
+// Put email domain(s) here to restrict sign-ups, e.g. ["myschool.edu"].
 export const ALLOWED_EMAIL_DOMAINS = [];
 
-export const CAMPUSES = ["New York", "Los Angeles", "South Beach", "Online", "Other"];
-
-export const PROGRAMS = [
-  "Filmmaking", "Acting for Film", "Cinematography", "Producing", "Screenwriting",
-  "Documentary", "3D Animation & VFX", "Photography", "Broadcast Journalism",
-  "Game Design", "Musical Theatre", "Entertainment Media", "Other",
+// Suggestions shown when people type a city (they can type any city)
+export const CITIES = [
+  "New York", "Los Angeles", "Atlanta", "Chicago", "Miami", "Austin", "Toronto", "Vancouver",
+  "London", "Paris", "Berlin", "Tbilisi", "Istanbul", "Mumbai", "Seoul", "Tokyo", "Sydney", "Online",
 ];
 
 export const CRAFTS = [
