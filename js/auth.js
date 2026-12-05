@@ -17,9 +17,9 @@ function poster() {
   return h("section", { class: "poster" },
     h("div", { class: "poster-inner" },
       h("div", { class: "poster-brand" }, h("span", { class: "poster-logo" }, icon("slate")), SITE.name),
-      h("h1", { class: "wordmark" }, `Find your cast & crew.`),
+      h("h1", { class: "wordmark" }, SITE.tagline),
       h("ul", { class: "poster-list" },
-        h("li", {}, icon("slate"), h("span", {}, h("b", {}, "Find cast & crew. "), "Post your project and script, people apply for roles.")),
+        h("li", {}, icon("slate"), h("span", {}, h("b", {}, "Find cast & crew. "), "Post your project, people apply for roles.")),
         h("li", {}, icon("servers"), h("span", {}, h("b", {}, "Chat with your team. "), "Every project gets its own group chat with channels.")),
         h("li", {}, icon("feed"), h("span", {}, h("b", {}, "Share your work. "), "Post stills, behind-the-scenes and finished pieces.")),
       ),
@@ -90,7 +90,6 @@ export function renderAuth(root) {
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Email"), email),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Password"), pass),
     err, submit, forgot,
-    h("p", { class: "fine" }, `Made by students for ${SITE.school} students. Not an official ${SITE.school} service.`),
   );
   setMode("in");
   root.replaceChildren(h("div", { class: "auth" }, poster(), h("section", { class: "auth-side" }, form)));
@@ -135,7 +134,7 @@ export function renderOnboarding(root, user) {
   root.replaceChildren(h("div", { class: "center-screen scroll" }, h("div", { class: "card wide" },
     h("div", { class: "card-pad" },
       h("h2", { class: "big" }, "Set up your profile"),
-      h("p", { class: "muted" }, "This is how other students find you for their projects."),
+      h("p", { class: "muted" }, "This is how other filmmakers find you for their projects."),
       form.el, err,
       h("div", { class: "row gap end" }, h("button", { class: "btn ghost", onclick: () => signOut(auth) }, "Sign out"), go),
     ),
