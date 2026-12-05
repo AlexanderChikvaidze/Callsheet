@@ -43,6 +43,7 @@ export function start(el) {
       if (user.emailVerified && !t.claims.email_verified) await user.getIdToken(true);
     } catch (e) { console.warn(e); }
     profileUnsub = onSnapshot(doc(db, "users", user.uid), (snap) => {
+      if (state.deleting) return; // account is being deleted — don't flash the sign-up screen
       if (!snap.exists()) { teardownShell(); state.profile = null; renderOnboarding(root, user); return; }
       state.profile = { id: snap.id, ...snap.data() };
       primeUser(state.profile);
