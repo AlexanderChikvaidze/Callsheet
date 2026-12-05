@@ -8,6 +8,7 @@ import { mountChat } from "../chat.js";
 import { getUser, openProfileCard } from "../people.js";
 import { joinServer } from "./servers.js";
 import { navigate } from "../state.js";
+import { SITE } from "../config.js";
 
 export function renderServer(view, ctx, sid, cid) {
   view.classList.add("server-view");
@@ -113,7 +114,7 @@ export function renderServer(view, ctx, sid, cid) {
     modal({
       title: "Invite people",
       body: h("div", { class: "stack" },
-        h("p", { class: "muted" }, "Send this link or code. Anyone signed in to Callsheet can use it to join."),
+        h("p", { class: "muted" }, `Send this link or code. Anyone signed in to ${SITE.name} can use it to join.`),
         h("div", { class: "invite-code mono" }, server.inviteCode),
         h("div", { class: "copy-row" }, h("input", { value: link, readonly: true }),
           h("button", { class: "btn primary", onclick: () => navigator.clipboard.writeText(link).then(() => toast("Link copied")) }, icon("link"), "Copy"))),
