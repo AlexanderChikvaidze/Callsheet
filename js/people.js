@@ -3,7 +3,7 @@ import {
   db, doc, getDoc, runTransaction, serverTimestamp, collection, addDoc, uploadFile,
 } from "./fb.js";
 import { h, icon, avatar, modal, field, select, chips, compressImage, pickFile, safeUrl, busy, fail, toast } from "./ui.js";
-import { CAMPUSES, PROGRAMS, CRAFTS } from "./config.js";
+import { CITIES, CRAFTS } from "./config.js";
 import { state } from "./state.js";
 
 const cache = new Map();
@@ -31,9 +31,10 @@ export function profileForm(initial = {}) {
   const name = h("input", { value: initial.name || "", maxlength: 50, placeholder: "Alex Rivera", required: true });
   const handle = h("input", { value: initial.handle || "", maxlength: 20, placeholder: "alexshoots", autocapitalize: "off", spellcheck: "false" });
   handle.addEventListener("input", () => { handle.value = handle.value.toLowerCase().replace(/[^a-z0-9_.]/g, ""); });
-  const program = select(["", ...PROGRAMS].map((p) => [p, p || "Select program"]), initial.program || "");
-  const campus = select(["", ...CAMPUSES].map((p) => [p, p || "Select campus"]), initial.campus || "");
-  const grad = h("input", { value: initial.gradYear || "", inputmode: "numeric", maxlength: 4, placeholder: String(new Date().getFullYear() + 1) });
+  // "campus" and "program" keep their old field names so existing profiles still work
+  const campus = h("input", { value: initial.campus || "", maxlength: 40, placeholder: "e.g. New York", list: "city-list" });
+  const program = h("input", { value: initial.program || "", maxlength: 60, placeholder: "School or studio (optional)" });
+  const cityList = h("datalist", { id: "city-list" }, CITIES.map((c) => h("option", { value: c })));
   const crafts = chips(CRAFTS, initial.crafts || [], { max: 6 });
   const bio = h("textarea", { rows: 3, maxlength: 300, placeholder: "What you make, what you want to make, what gear you have…" }, initial.bio || "");
   const L = initial.links || {};
@@ -44,7 +45,7 @@ export function profileForm(initial = {}) {
 
   const el = h("div", { class: "pf" },
     h("div", { class: "pf-top" }, avWrap, h("div", { class: "grid2 grow" }, field("Name", name), field("Handle", h("div", { class: "prefix" }, h("span", {}, "@"), handle), "3–20 letters, numbers, _ or ."))),
-    h("div", { class: "grid3" }, field("Program", program), field("Campus", campus), field("Class of", grad)),
+    h("div", { class: "grid2" }, field("City", campus), field("School", program)), cityList,
     field("What you do (up to 6)", crafts.el),
     field("Bio", bio),
     h("div", { class: "grid2" }, field("Reel", reel), field("Instagram", insta), field("IMDb", imdb), field("Website", site)),
@@ -56,14 +57,13 @@ export function profileForm(initial = {}) {
       handle: handle.value.trim().toLowerCase(),
       program: program.value,
       campus: campus.value,
-      gradYear: grad.value.replace(/\D/g, "").slice(0, 4),
       crafts: crafts.value(),
       bio: bio.value.trim(),
       links: { reel: reel.value.trim(), instagram: insta.value.trim().replace(/^@/, ""), imdb: imdb.value.trim(), website: site.value.trim() },
     };
     if (!v.name) throw new Error("Add your name.");
     if (!HANDLE_RE.test(v.handle)) throw new Error("Handle must be 3–20 characters: a–z, 0–9, _ or .");
-    if (!v.program || !v.campus) throw new Error("Pick your program and campus.");
+    if (!v.campus) throw new Error("Add your city.");
     return v;
   }
   return { el, values, photo: () => ({ file: photoFile, url: photoUrl }) };
@@ -113,7 +113,7 @@ export function linkRow(links = {}) {
 }
 
 export function metaLine(p) {
-  return [p.program, p.campus, p.gradYear && `’${String(p.gradYear).slice(2)}`].filter(Boolean).join(" · ");
+  return [(p.crafts || []).slice(0, 2).join(" · "), p.campus].filter(Boolean).join(" · ");
 }
 
 /** Quick profile popup (click any avatar). */
