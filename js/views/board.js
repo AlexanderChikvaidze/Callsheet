@@ -3,7 +3,7 @@ import {
   db, collection, doc, getDoc, query, orderBy, limit, onSnapshot, setDoc, updateDoc, serverTimestamp, uploadFile,
 } from "../fb.js";
 import { h, icon, avatar, modal, field, select, chips, busy, fail, toast, empty, errorBox, plural, ago, authorOf, compressImage, skeleton } from "../ui.js";
-import { PROJECT_TYPES, CAMPUSES, COMPENSATION, CRAFTS, USE_STORAGE } from "../config.js";
+import { PROJECT_TYPES, CITIES, COMPENSATION, CRAFTS, USE_STORAGE } from "../config.js";
 import { navigate } from "../state.js";
 import { createServer } from "./servers.js";
 
@@ -18,7 +18,7 @@ export function renderBoard(view, ctx) {
   kind.el.addEventListener("change", () => { f.kind = kind.value()[0]; draw(); });
   const type = select([["", "All types"], ...PROJECT_TYPES.map((t) => [t, t])], "");
   type.addEventListener("change", () => { f.type = type.value; draw(); });
-  const campus = select([["", "All campuses"], ...CAMPUSES.map((t) => [t, t])], "");
+  const campus = select([["", "All cities"]], "");
   campus.addEventListener("change", () => { f.campus = campus.value; draw(); });
   const search = h("input", { placeholder: "Search titles, roles…", class: "search" });
   search.addEventListener("input", () => { f.q = search.value.toLowerCase(); draw(); });
@@ -36,6 +36,9 @@ export function renderBoard(view, ctx) {
 
   ctx.track(onSnapshot(query(collection(db, "projects"), orderBy("createdAt", "desc"), limit(150)), (snap) => {
     all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // city filter lists the cities that actually have projects
+    const cities = [...new Set(all.map((p) => p.campus).filter(Boolean))].sort();
+    campus.replaceChildren(h("option", { value: "" }, "All cities"), ...cities.map((c) => h("option", { value: c, selected: c === f.campus }, c)));
     draw();
   }, (e) => list.replaceChildren(errorBox(e))));
   // Your applications (project ids are kept on your profile, so no special index is needed)
@@ -90,7 +93,8 @@ export function projectModal(ctx, existing = null) {
   const e = existing || {};
   const title = h("input", { value: e.title || "", maxlength: 80, placeholder: "Working title" });
   const type = select(PROJECT_TYPES, e.type || "Short");
-  const campus = select(CAMPUSES, e.campus || ctx.me.campus || CAMPUSES[0]);
+  const campus = h("input", { value: e.campus || ctx.me.campus || "", maxlength: 40, placeholder: "City", list: "proj-city-list" });
+  const cityList = h("datalist", { id: "proj-city-list" }, CITIES.map((c) => h("option", { value: c })));
   const logline = h("textarea", { rows: 2, maxlength: 300, placeholder: "One sentence. Who wants what, and what's in the way?" }, e.logline || "");
   const synopsis = h("textarea", { rows: 4, maxlength: 3000, placeholder: "Tone, references, format, anything people should know." }, e.synopsis || "");
   const dates = h("input", { value: e.shootDates || "", maxlength: 60, placeholder: "e.g. Jan 18–19 (weekend)" });
@@ -127,7 +131,7 @@ export function projectModal(ctx, existing = null) {
     cls: "wide",
     body: h("div", { class: "stack" },
       field("Title", title),
-      h("div", { class: "grid3" }, field("Type", type), field("Campus", campus), field("Pay", comp)),
+      h("div", { class: "grid3" }, field("Type", type), field("City", campus), field("Pay", comp)), cityList,
       field("Logline", logline),
       field("Synopsis / notes", synopsis),
       h("div", { class: "grid2" }, field("Shoot dates", dates), field("Location", loc)),
@@ -151,7 +155,7 @@ export function projectModal(ctx, existing = null) {
       const me = ctx.me;
       const ref = existing ? doc(db, "projects", existing.id) : doc(collection(db, "projects"));
       const data = {
-        title: title.value.trim(), type: type.value, campus: campus.value, comp: comp.value,
+        title: title.value.trim(), type: type.value, campus: campus.value.trim(), comp: comp.value,
         logline: logline.value.trim(), synopsis: synopsis.value.trim(), shootDates: dates.value.trim(), location: loc.value.trim(),
         roles: cleanRoles, updatedAt: serverTimestamp(),
       };
