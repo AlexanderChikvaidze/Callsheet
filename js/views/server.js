@@ -3,7 +3,7 @@ import {
   db, collection, doc, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, writeBatch, getDocs,
   arrayRemove, serverTimestamp,
 } from "../fb.js";
-import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural, chips } from "../ui.js";
+import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural, chips, founderMark } from "../ui.js";
 import { mountChat } from "../chat.js";
 import { getUser, openProfileCard } from "../people.js";
 import { joinServer } from "./servers.js";
@@ -118,7 +118,7 @@ export function renderServer(view, ctx, sid, cid) {
       h("div", { class: "chan-label" }, `Members — ${users.length}`),
       ...users.map((u) => h("button", { class: "member", onclick: () => openProfileCard(u.id) },
         avatar(u, 32),
-        h("div", { class: "grow" }, h("div", { class: "member-name" }, u.name, u.id === server.ownerId ? icon("crown", "amber") : null),
+        h("div", { class: "grow" }, h("div", { class: "member-name" }, u.name, founderMark(u.id), u.id === server.ownerId ? icon("crown", "amber") : null),
           h("div", { class: "mono dim small clamp1" }, (u.crafts || []).slice(0, 2).join(" · ") || u.program)))),
     );
   }
