@@ -141,7 +141,7 @@ export function renderProject(view, ctx, pid) {
   async function decide(a, status) {
     try {
       await updateDoc(doc(pRef, "applications", a.id), { status, decidedAt: serverTimestamp() });
-      if (status === "accepted" && p.serverId) await updateDoc(doc(db, "servers", p.serverId), { members: arrayUnion(a.applicantId) });
+      if (status === "accepted" && p.serverId) await updateDoc(doc(db, "servers", p.serverId), { members: arrayUnion(a.applicantId), ...(a.role ? { [`roles.${a.applicantId}`]: String(a.role).slice(0, 30) } : {}) });
       notify(a.applicantId, { kind: status, projectId: p.id, projectTitle: p.title, serverId: status === "accepted" ? p.serverId || null : null });
       toast(status === "accepted" ? `${a.applicant?.name} is on the crew` : "Passed");
     } catch (e) { fail(e); }
