@@ -200,7 +200,8 @@ async function route() {
   // (skipped while the loading slate is up: page transitions are drawn above everything, which made the menu flash over it)
   if (document.startViewTransition && !document.getElementById("boot") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     document.documentElement.classList.add("vt");
-    document.startViewTransition(swap);
+    const vt = document.startViewTransition(swap);
+    vt.ready.catch(() => {}); vt.finished.catch(() => {});   // fast navigation can interrupt a transition; that's fine
   } else swap();
 
   async function render() {
