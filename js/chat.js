@@ -1,6 +1,6 @@
 // Realtime chat pane shared by server channels and DMs.
 import { onSnapshot, query, orderBy, limitToLast, addDoc, deleteDoc, doc, serverTimestamp, uploadFile } from "./fb.js";
-import { h, icon, avatar, linkify, lightbox, timecode, dayKey, dayLabel, toDate, compressImage, pickFile, fail, confirmBox, authorOf, errorBox, empty, founderMark } from "./ui.js";
+import { h, icon, avatar, linkify, lightbox, timecode, dayKey, dayLabel, toDate, compressImage, pickFile, fail, confirmBox, authorOf, errorBox, empty, founderMark, posColor } from "./ui.js";
 import { openProfileCard, isBlocked, refreshAvatars } from "./people.js";
 import { uploadAttachment, deleteAttachment, fileCard, fmtSize, extOf, MAX_FILE } from "./files.js";
 
@@ -11,7 +11,7 @@ import { uploadAttachment, deleteAttachment, fileCard, fmtSize, extOf, MAX_FILE 
  */
 export function mountChat(host, ctx, opts) {
   const { col, head, placeholder = "Message", canPost = true, lockedBar, canModerate = false, onSent, emptyTitle = "No messages yet",
-    bubbles = false, seenAt = null, emptyEl = null, filesCol = null } = opts;
+    bubbles = false, seenAt = null, emptyEl = null, filesCol = null, roleOf = null } = opts;
   const removeMsg = (m) => deleteDoc(doc(col, m.id)).then(() => m.file && filesCol && deleteAttachment(m.file, filesCol)).catch(fail);
   const list = h("div", { class: `msgs ${bubbles ? "bubbles" : ""}` });
   let lastMsgs = [];
@@ -113,7 +113,7 @@ export function mountChat(host, ctx, opts) {
       h("div", { class: "msg-main" },
         h("div", { class: "msg-head" },
           h("button", { class: "msg-name", onclick: () => openProfileCard(m.authorId) }, a.name || "Someone", founderMark(m.authorId)),
-          a.program ? h("span", { class: "msg-role mono" }, a.program) : null,
+          roleOf?.(m.authorId) ? h("span", { class: "pos-tag sm", style: { "--pos": posColor(roleOf(m.authorId)) } }, roleOf(m.authorId)) : null,
           h("span", { class: "msg-time mono" }, timecode(m.createdAt)),
         ),
         body,
@@ -123,7 +123,11 @@ export function mountChat(host, ctx, opts) {
   }
 
   // lets the DM view refresh "Seen" when the other person reads
-  host.redrawChat = () => bubbles && drawBubbles(lastMsgs);
+  host.redrawChat = () => {
+    lastMsgs.forEach((m) => { m.isNew = false; });
+    (bubbles ? drawBubbles : draw)(lastMsgs);
+    refreshAvatars(list);
+  };
 
   function composer() {
     let file = null;
