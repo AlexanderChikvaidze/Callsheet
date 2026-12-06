@@ -1,6 +1,6 @@
 // Realtime chat pane shared by server channels and DMs.
 import { onSnapshot, query, orderBy, limitToLast, addDoc, deleteDoc, doc, serverTimestamp, uploadFile } from "./fb.js";
-import { h, icon, avatar, linkify, lightbox, timecode, dayKey, dayLabel, toDate, compressImage, pickFile, fail, confirmBox, authorOf, errorBox, empty } from "./ui.js";
+import { h, icon, avatar, linkify, lightbox, timecode, dayKey, dayLabel, toDate, compressImage, pickFile, fail, confirmBox, authorOf, errorBox, empty, founderMark } from "./ui.js";
 import { openProfileCard, isBlocked, refreshAvatars } from "./people.js";
 import { uploadAttachment, deleteAttachment, fileCard, fmtSize, extOf, MAX_FILE } from "./files.js";
 
@@ -112,7 +112,7 @@ export function mountChat(host, ctx, opts) {
       h("button", { class: "msg-av", onclick: () => openProfileCard(m.authorId) }, avatar({ ...a, id: m.authorId }, 38)),
       h("div", { class: "msg-main" },
         h("div", { class: "msg-head" },
-          h("button", { class: "msg-name", onclick: () => openProfileCard(m.authorId) }, a.name || "Someone"),
+          h("button", { class: "msg-name", onclick: () => openProfileCard(m.authorId) }, a.name || "Someone", founderMark(m.authorId)),
           a.program ? h("span", { class: "msg-role mono" }, a.program) : null,
           h("span", { class: "msg-time mono" }, timecode(m.createdAt)),
         ),
