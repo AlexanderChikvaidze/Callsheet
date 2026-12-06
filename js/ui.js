@@ -245,6 +245,25 @@ export async function compressImage(file, max = 1600, quality = 0.84) {
   const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", quality));
   return { blob, w, h: hgt };
 }
+export function pickFiles(accept) {
+  return new Promise((resolve) => {
+    const inp = h("input", { type: "file", accept, multiple: true, style: { display: "none" } });
+    inp.addEventListener("change", () => { resolve([...inp.files]); inp.remove(); });
+    document.body.append(inp);
+    inp.click();
+  });
+}
+/** Compresses an image until its data URL is under `maxChars` (keeps multi-photo posts under Firestore's 1 MB limit). */
+export async function compressToBudget(file, maxChars, max = 1600) {
+  let q = 0.84, size = max, out;
+  for (let i = 0; i < 9; i++) {
+    out = await compressImage(file, size, q);
+    const chars = Math.ceil(out.blob.size / 3) * 4 + 23;
+    if (chars <= maxChars) return out;
+    if (q > 0.55) q -= 0.08; else size = Math.round(size * 0.82);
+  }
+  return out;
+}
 export function pickFile(accept) {
   return new Promise((resolve) => {
     const inp = h("input", { type: "file", accept, style: { display: "none" } });
