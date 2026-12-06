@@ -11,6 +11,7 @@ const STEPS = [
   { nav: "people", icon: "users", title: "People", text: "Find cast and crew by craft and city. Turn on “Available for work” in your profile so people can find you." },
   { nav: "dm", icon: "chat", title: "Messages", text: "Message anyone directly. Send photos and files, and see when they've read it." },
   { nav: "servers", icon: "servers", title: "Servers", text: "Group chats with channels for your crew. Project servers come with a #scheduling channel: a full stripboard schedule for planning the shoot." },
+  { nav: "tools", icon: "tools", title: "Tools", text: "Sun & weather for your shoot day, a call sheet maker, a script analyzer, a power calculator and a budget maker." },
   { nav: "notifs", icon: "bell", title: "Notifications", text: "Applications, acceptances and comments show up here." },
   { nav: "u", icon: "user", title: "Your profile", text: "Add your photo, what you do, your city and your reel. That's what people see before they hire you." },
   { title: "You're all set.", text: "Go make something.", last: true },
