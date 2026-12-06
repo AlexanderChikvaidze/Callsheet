@@ -6,7 +6,7 @@ import { h, icon, avatar, ago, modal, empty, fail } from "../ui.js";
 import { mountChat } from "../chat.js";
 import { state, navigate } from "../state.js";
 import { isUnread } from "../app.js";
-import { openProfileCard, metaLine, isBlocked } from "../people.js";
+import { openProfileCard, metaLine, isBlocked, refreshAvatars } from "../people.js";
 
 export const dmId = (a, b) => [a, b].sort().join("_");
 
@@ -47,6 +47,7 @@ export function renderDMs(view, ctx, id) {
     return { id: oid, ...(d.info?.[oid] || { name: "Unknown" }) };
   };
   function drawList() {
+    setTimeout(() => refreshAvatars(list));
     const dms = (state.dms || []).filter((d) => (d.lastSender || d.id === id) && !isBlocked(other(d).id));
     list.replaceChildren(...(dms.length ? dms.map((d) => {
       const o = other(d);
