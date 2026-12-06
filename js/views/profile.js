@@ -3,7 +3,7 @@ import { auth, signOut, db, collection, doc, getDoc, query, where, orderBy, limi
 import { h, icon, avatar, empty, errorBox, linkify, ago, plural, toDate, lightbox } from "../ui.js";
 // Sorting here instead of in the query means Firestore needs no extra index.
 const newest = (a, b) => toDate(b.createdAt) - toDate(a.createdAt);
-import { editProfileModal, linkRow, metaLine } from "../people.js";
+import { editProfileModal, linkRow, metaLine, userMenu } from "../people.js";
 import { openDM } from "./dms.js";
 
 export async function renderProfile(view, ctx, handle) {
@@ -31,7 +31,8 @@ export async function renderProfile(view, ctx, handle) {
       h("div", { class: "prof-info" },
         h("h1", { class: "prof-name" }, u.name),
         h("div", { class: "dim" }, `@${u.handle}`),
-        h("div", { class: "mono dim" }, metaLine(u)),
+        u.available ? h("div", { class: "avail-tag" }, h("i", { class: "dot" }), "Available for work") : null,
+        h("div", { class: "mono dim" }, [u.campus, u.program].filter(Boolean).join(" · ")),
         u.crafts?.length ? h("div", { class: "chips static" }, u.crafts.map((c) => h("span", { class: "chip on" }, c))) : null,
         u.bio ? h("p", { class: "prof-bio" }, linkify(u.bio)) : null,
         linkRow(u.links),
@@ -39,7 +40,10 @@ export async function renderProfile(view, ctx, handle) {
           me ? [
             h("button", { class: "btn", onclick: () => editProfileModal(ctx.me) }, icon("edit"), "Edit profile"),
             h("button", { class: "btn ghost", onclick: () => signOut(auth) }, icon("logout"), "Sign out"),
-          ] : h("button", { class: "btn primary", onclick: () => openDM(u) }, icon("chat"), "Message")),
+          ] : [
+            h("button", { class: "btn primary", onclick: () => openDM(u) }, icon("chat"), "Message"),
+            h("button", { class: "icon-btn", title: "More", onclick: () => userMenu(u) }, icon("dots")),
+          ]),
       ),
     );
   }));
