@@ -193,8 +193,14 @@ export function avatar(p, size = 36, cls = "") {
   const name = p?.name || p?.displayName || "?";
   const style = { width: size + "px", height: size + "px", fontSize: Math.round(size * 0.4) + "px" };
   const url = p?.photo || p?.photoURL;
-  if (url) return h("img", { class: `av ${cls}`, src: url, alt: "", style, loading: "lazy", referrerpolicy: "no-referrer" });
-  return h("span", { class: `av av-init ${cls}`, style: { ...style, background: colorFor(p?.id || p?.uid || name) } }, initials(name));
+  const uid = p?.id || p?.uid || null;
+  const fallback = () => h("span", { class: `av av-init ${cls}`, style: { ...style, background: colorFor(uid || name) }, dataset: uid ? { uid, size } : undefined }, initials(name));
+  if (url) {
+    const img = h("img", { class: `av ${cls}`, src: url, alt: "", style, loading: "lazy", referrerpolicy: "no-referrer", dataset: uid ? { uid, size } : undefined });
+    img.addEventListener("error", () => img.replaceWith(fallback()), { once: true }); // broken photo → initials, never a blank circle
+    return img;
+  }
+  return fallback();
 }
 /** Snapshot of a profile stored next to things a user creates (posts, messages…). */
 export const authorOf = (me) => ({ name: me.name, handle: me.handle, photo: me.photo || null, program: me.program || "", campus: me.campus || "" });
