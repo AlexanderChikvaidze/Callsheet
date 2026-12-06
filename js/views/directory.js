@@ -1,6 +1,6 @@
 // People: everyone on the site, filterable by craft, city and name.
 import { db, collection, query, orderBy, limit, startAfter, getDocs } from "../fb.js";
-import { h, icon, avatar, chips, select, empty, errorBox, skeleton, toDate } from "../ui.js";
+import { h, icon, avatar, chips, select, empty, errorBox, skeleton, toDate, founderMark } from "../ui.js";
 import { CRAFTS } from "../config.js";
 import { openProfileCard, primeUser, isBlocked } from "../people.js";
 
@@ -65,7 +65,7 @@ export function renderDirectory(view, ctx) {
   function card(u) {
     return h("button", { class: "person-card", onclick: () => openProfileCard(u.id) },
       h("div", { class: "pc-av" }, avatar(u, 72), u.available ? h("span", { class: "pc-dot", title: "Available for work" }) : null),
-      h("div", { class: "pc-name" }, u.name),
+      h("div", { class: "pc-name" }, u.name, founderMark(u.id)),
       h("div", { class: "pc-meta" }, (u.crafts || []).slice(0, 2).join(" · ") || "Filmmaker"),
       u.campus ? h("div", { class: "pc-city" }, u.campus) : null);
   }
