@@ -57,8 +57,9 @@ export async function renderProfile(view, ctx, handle) {
   function draw() {
     if (tab === "posts") {
       body.replaceChildren(posts.length
-        ? h("div", { class: "contact-sheet" }, posts.map((p, i) => h("div", { class: `cs-cell ${p.image ? "" : "txt"}`, title: p.text || "" },
-            p.image ? h("img", { src: p.image.url, alt: "", loading: "lazy", onclick: (e) => lightbox(e.currentTarget) }) : h("p", {}, p.text),
+        ? h("div", { class: "contact-sheet" }, posts.map((p, i) => h("div", { class: `cs-cell ${(p.images?.[0] || p.image) ? "" : "txt"}`, title: p.text || "" },
+            p.images?.length > 1 ? h("span", { class: "cs-multi", title: `${p.images.length} photos` }, icon("servers")) : null,
+            (p.images?.[0] || p.image) ? h("img", { src: (p.images?.[0] || p.image).url, alt: "", loading: "lazy", onclick: (e) => lightbox(e.currentTarget) }) : h("p", {}, p.text),
             h("span", { class: "cs-likes mono" }, icon("heart"), (p.likedBy || []).length))))
         : empty("No posts yet", ""));
     } else {
