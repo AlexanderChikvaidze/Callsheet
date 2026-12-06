@@ -939,3 +939,56 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
 .card input:focus, .modal input:focus, .card textarea:focus, .modal textarea:focus { background-color: var(--panel2); }
 .card .prefix span, .modal .prefix span { background: var(--hover); }
 .delete-acc { display: block; margin: 22px 0 0; font-size: 14px; }
+
+/* ── People ─────────────────────────────────────────────── */
+.people-view .filters { display: flex; flex-direction: row; align-items: center; gap: 10px; flex-wrap: nowrap; padding-bottom: 10px; }
+.people-view .search-wrap input { width: 100%; }
+.people-view .filters select { width: auto; flex: none; }
+.craft-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0 14px; margin: 0 -2px; -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
+.craft-scroll::-webkit-scrollbar { display: none; }
+.craft-scroll .chip { flex: none; }
+.avail-chip { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; flex: none; }
+.avail-chip.on { background: rgba(48, 209, 88, .16); color: var(--ok); }
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.people-grid > .empty, .people-grid > .sk { grid-column: 1 / -1; }
+.people-grid > .sk { grid-column: auto; }
+.person-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 22px 12px 18px; background: var(--panel); border: 0; border-radius: var(--r); min-width: 0;
+  transition: transform .3s var(--spring), background-color .2s ease; animation: itemIn .5s var(--ease-out) both; }
+.person-card:nth-child(2) { animation-delay: .03s; } .person-card:nth-child(3) { animation-delay: .06s; } .person-card:nth-child(4) { animation-delay: .09s; }
+.person-card:nth-child(5) { animation-delay: .12s; } .person-card:nth-child(n+6) { animation-delay: .15s; }
+@media (hover: hover) { .person-card:hover { transform: translateY(-3px); background: #232325; } }
+.person-card:active { transform: scale(.97); }
+.pc-av { position: relative; margin-bottom: 10px; }
+.pc-dot { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); border: 3px solid var(--panel); }
+.pc-name { font-weight: 600; color: var(--paper); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-meta { font-size: 13px; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-city { font-size: 12.5px; color: var(--dimmer); }
+.load-more { display: flex; margin: 20px auto 0; }
+.avail-tag { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ok); font-weight: 500; }
+
+/* iOS-style switches in the profile form */
+.toggles { display: flex; flex-direction: column; background: var(--panel2); border-radius: var(--r); overflow: hidden; }
+.toggle-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; cursor: pointer; }
+.toggle-row + .toggle-row { border-top: 1px solid var(--line2); }
+.toggle-row span { display: flex; flex-direction: column; }
+.toggle-row b { font-weight: 500; }
+.toggle-row small { color: var(--dim); font-size: 12.5px; }
+.toggle-row input { position: absolute; opacity: 0; pointer-events: none; }
+.switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 31px; background: #39393d; transition: background-color .25s ease; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); transition: transform .35s var(--spring); }
+.toggle-row input:checked + .switch { background: var(--ok); }
+.toggle-row input:checked + .switch::after { transform: translateX(20px); }
+.toggle-row input:focus-visible + .switch { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.feed-view .view-head .row { width: 100%; }
+.feed-bell { position: relative; }
+.feed-bell .badge { top: 2px; right: 2px; }
+
+@media (max-width: 760px) {
+  .people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .person-card { padding: 18px 10px 14px; }
+  .people-view .filters { flex-wrap: wrap; }
+  .people-view .search-wrap { flex: 1 1 100%; }
+  .people-view .filters select { flex: 1; }
+}
