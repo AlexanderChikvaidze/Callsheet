@@ -1,6 +1,6 @@
 // Profile page: header, crafts, links, post grid, projects.
 import { auth, signOut, db, collection, doc, getDoc, query, where, orderBy, limit, onSnapshot } from "../fb.js";
-import { h, icon, avatar, empty, errorBox, linkify, ago, plural, toDate, lightbox } from "../ui.js";
+import { h, icon, avatar, empty, errorBox, linkify, ago, plural, toDate, lightbox, founderMark } from "../ui.js";
 // Sorting here instead of in the query means Firestore needs no extra index.
 const newest = (a, b) => toDate(b.createdAt) - toDate(a.createdAt);
 import { editProfileModal, linkRow, metaLine, userMenu } from "../people.js";
@@ -29,7 +29,7 @@ export async function renderProfile(view, ctx, handle) {
     head.replaceChildren(
       h("div", { class: "prof-frame" }, avatar(u, 120)),
       h("div", { class: "prof-info" },
-        h("h1", { class: "prof-name" }, u.name),
+        h("h1", { class: "prof-name" }, u.name, founderMark(u.id, true)),
         h("div", { class: "dim" }, `@${u.handle}`),
         u.available ? h("div", { class: "avail-tag" }, h("i", { class: "dot" }), "Available for work") : null,
         h("div", { class: "mono dim" }, [u.campus, u.program].filter(Boolean).join(" · ")),
