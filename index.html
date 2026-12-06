@@ -3,6 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    // If Safari page zoom (aA) is below 100%, or "Request Desktop Website" is on, a phone gets the wide computer
+    // layout with everything tiny — also in the home-screen app. Detect that and undo it:
+    // scale the page back to normal size and switch on the phone layout.
+    (function () {
+      var sw = Math.min(screen.width, screen.height);
+      if (!(sw && sw < 760 && navigator.maxTouchPoints > 0 && window.innerWidth > sw * 1.3)) return;
+      var root = document.documentElement;
+      root.classList.add("force-phone");
+      root.style.zoom = String(window.innerWidth / sw);
+      function phoneRules() {
+        var css = "";
+        for (var i = 0; i < document.styleSheets.length; i++) {
+          var rules; try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
+          for (var j = 0; j < rules.length; j++) {
+            var r = rules[j], m = r.media && r.media.mediaText;
+            if (m && /max-width:\s*(760|1000|1180)px/.test(m) && !/min-width|print/.test(m))
+              for (var k = 0; k < r.cssRules.length; k++) css += r.cssRules[k].cssText + "\n";
+          }
+        }
+        var el = document.createElement("style"); el.id = "force-phone-css"; el.textContent = css; document.head.appendChild(el);
+      }
+      if (document.readyState === "complete") phoneRules(); else addEventListener("load", phoneRules);
+    })();
+  </script>
   <title>PROJECT. — where filmmakers find their crew</title>
   <meta name="description" content="Find cast and crew, chat with your team, and share your work.">
   <meta name="theme-color" content="#000000">
