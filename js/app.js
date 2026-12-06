@@ -82,7 +82,7 @@ function mountShell() {
 
   const rail = h("nav", { class: "rail" },
     h("span", { class: "rail-hl" }),
-    h("a", { class: "rail-logo", href: "#/feed", title: SITE.name }, logoMark(), h("span", { class: "rail-label brand" }, SITE.name)),
+    h("a", { class: "rail-logo", href: "#/feed", title: SITE.name }, logoMark(), h("span", { class: "rail-label brand" }, SITE.name.toUpperCase(), h("i", { class: "logo-dot" }, "."))),
     railBtn("feed", "Feed", "feed"),
     railBtn("board", "Projects", "slate"),
     railBtn("people", "People", "users"),
