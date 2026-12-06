@@ -65,6 +65,7 @@ export function start(el) {
 const NAV = [
   ["feed", "Feed", "feed"],
   ["board", "Projects", "slate"],
+  ["people", "People", "users"],
   ["dm", "Messages", "chat"],
   ["servers", "Servers", "servers"],
 ];
@@ -84,6 +85,7 @@ function mountShell() {
     h("a", { class: "rail-logo", href: "#/feed", title: SITE.name }, logoMark(), h("span", { class: "rail-label brand" }, SITE.name)),
     railBtn("feed", "Feed", "feed"),
     railBtn("board", "Projects", "slate"),
+    railBtn("people", "People", "users"),
     railBtn("dm", "Messages", "chat", dmBadge),
     h("button", { class: "rail-btn", title: "Notifications", "aria-label": "Notifications", onclick: openNotifications }, h("span", { class: "rail-ic" }, icon("bell"), notifBadge), h("span", { class: "rail-label" }, "Notifications")),
     railBtn("servers", "Servers", "servers"),
@@ -96,7 +98,6 @@ function mountShell() {
   );
   const mob = h("nav", { class: "mobnav" },
     NAV.map(([k, l, ic]) => h("a", { href: `#/${k}`, "data-nav": k }, icon(ic), h("span", {}, l), k === "dm" ? dmBadge.cloneNode() : null)),
-    h("button", { class: "mob-bell", onclick: openNotifications }, icon("bell"), h("span", {}, "Alerts"), notifBadge.cloneNode()),
     h("a", { class: "mob-me", "data-nav": "u" }),
   );
   stage = h("main", { class: "stage" });
@@ -213,6 +214,7 @@ async function route() {
       case "join": (await import("./views/servers.js")).joinByCode(parts[1]); break;
       case "dm": (await import("./views/dms.js")).renderDMs(view, ctx, parts[1]); break;
       case "u": (await import("./views/profile.js")).renderProfile(view, ctx, parts[1]); break;
+      case "people": (await import("./views/directory.js")).renderDirectory(view, ctx); break;
       default: navigate("/feed");
     }
   } catch (e) {
@@ -240,7 +242,7 @@ function notifHref(n) {
   if (n.postAuthorHandle) return `#/u/${n.postAuthorHandle}`;
   return "#/feed";
 }
-function openNotifications() {
+export function openNotifications() {
   const list = state.notifs || [];
   const m = modal({
     title: "Notifications",
