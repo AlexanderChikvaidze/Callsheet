@@ -3,16 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Project — where filmmakers find their crew</title>
+  <title>PROJECT. — where filmmakers find their crew</title>
   <meta name="description" content="Find cast and crew, chat with your team, and share your work.">
   <meta name="theme-color" content="#000000">
-  <link rel="icon" href="assets/favicon.svg?v=27" type="image/svg+xml">
+  <!-- Installable app (add to home screen) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PROJECT">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="assets/favicon.svg?v=29" type="image/svg+xml">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Logo typeface: only the letters of "PROJECT." are downloaded (tiny) -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&text=PROJECT.&display=block">
-  <link rel="stylesheet" href="css/style.css?v=27">
+  <link rel="stylesheet" href="css/style.css?v=29">
 </head>
 <body>
   <style>
@@ -153,6 +160,11 @@
       }
     }, 12000);
   </script>
-  <script type="module" src="js/main.js?v=27"></script>
+  <script>
+    // Register the service worker (makes the site installable) and keep Android's install prompt for our banner.
+    if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__installPrompt = e; document.dispatchEvent(new Event("installable")); });
+  </script>
+  <script type="module" src="js/main.js?v=29"></script>
 </body>
 </html>
