@@ -1250,3 +1250,18 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
 .profile-extras .delete-acc { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-card { transition: none; } }
 .tour-logo { font: 400 1em/1 var(--logo); letter-spacing: -.02em; }
+
+/* ── "Get the app" banner (phones) ─────────────────────── */
+.install-slot:empty { display: none; }
+.install-banner { display: flex; align-items: center; gap: 12px; margin: 0 14px 4px; padding: 10px 10px 10px 12px; background: var(--panel); border-radius: 16px; animation: itemIn .45s var(--spring) both; transition: opacity .3s ease, transform .3s ease; }
+.install-banner.out { opacity: 0; transform: translateY(-6px); }
+.ib-icon { width: 42px; height: 42px; border-radius: 10px; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
+.install-banner .grow { display: flex; flex-direction: column; line-height: 1.3; }
+.install-banner b { font-size: 14.5px; }
+.install-banner span { font-size: 12.5px; color: var(--dim); }
+.ios-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.ios-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.5; }
+.ios-steps .n { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; margin-top: 1px; }
+.ios-share { display: inline-flex; vertical-align: -4px; color: var(--accent-text); }
+/* when opened as an installed app, respect the iPhone notch */
+@media (display-mode: standalone) { .stage { padding-top: env(safe-area-inset-top); } }
