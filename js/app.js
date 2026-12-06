@@ -68,6 +68,7 @@ const NAV = [
   ["people", "People", "users"],
   ["dm", "Messages", "chat"],
   ["servers", "Servers", "servers"],
+  ["tools", "Tools", "tools"],
 ];
 
 function railBtn(key, label, ic, extra) {
@@ -89,6 +90,7 @@ function mountShell() {
     railBtn("dm", "Messages", "chat", dmBadge),
     h("button", { class: "rail-btn", title: "Notifications", "aria-label": "Notifications", onclick: openNotifications }, h("span", { class: "rail-ic" }, icon("bell"), notifBadge), h("span", { class: "rail-label" }, "Notifications")),
     railBtn("servers", "Servers", "servers"),
+    railBtn("tools", "Tools", "tools"),
     h("div", { class: "rail-rule" }),
     h("div", { class: "rail-section rail-label" }, "Your servers"),
     railServers,
@@ -170,7 +172,7 @@ function serverTile(s) {
 
 function markActive() {
   const p = (location.hash.slice(2) || "feed").split("/");
-  const key = p[0] === "s" ? `s/${p[1]}` : p[0] === "join" ? "servers" : p[0];
+  const key = p[0] === "s" ? `s/${p[1]}` : (p[0] === "join" || p[0] === "cs") ? "servers" : p[0];
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === key));
   // slide the sidebar highlight to the active item
   const hl = document.querySelector(".rail-hl");
@@ -218,6 +220,8 @@ async function route() {
       case "dm": (await import("./views/dms.js")).renderDMs(view, ctx, parts[1]); break;
       case "u": (await import("./views/profile.js")).renderProfile(view, ctx, parts[1]); break;
       case "people": (await import("./views/directory.js")).renderDirectory(view, ctx); break;
+      case "tools": (await import("./views/tools.js")).renderTools(view, ctx, parts.slice(1)); break;
+      case "cs": (await import("./views/tool-callsheet.js")).renderSharedCallsheet(view, ctx, parts[1], parts[2]); break;
       default: navigate("/feed");
     }
   } catch (e) {
@@ -235,10 +239,12 @@ function notifText(n) {
     case "declined": return [h("b", {}, n.fromName), " passed on your application for ", h("b", {}, n.projectTitle)];
     case "comment": return [h("b", {}, n.fromName), " commented: ", h("span", { class: "dim" }, `“${n.text}”`)];
     case "server": return [h("b", {}, n.fromName), " added you to ", h("b", {}, n.serverName)];
+    case "callsheet": return [h("b", {}, n.fromName), " sent the call sheet for ", h("b", {}, n.serverName || "your project"), n.dayLabel ? ` — ${n.dayLabel}` : ""];
     default: return [h("b", {}, n.fromName), " ", n.text || ""];
   }
 }
 function notifHref(n) {
+  if (n.kind === "callsheet" && n.serverId && n.csId) return `#/cs/${n.serverId}/${n.csId}`;
   if (n.kind === "accepted" && n.serverId) return `#/s/${n.serverId}`;
   if (n.projectId) return `#/board/${n.projectId}`;
   if (n.serverId) return `#/s/${n.serverId}`;
