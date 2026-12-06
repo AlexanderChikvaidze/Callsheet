@@ -40,7 +40,11 @@ const fmtDate = (d) => d ? d.toLocaleDateString([], { weekday: "short", month: "
 const castIds = (s, cast) => (s.cast || []).map((id) => cast.find((c) => c.id === id)).filter(Boolean).map((c) => c.num).sort((a, b) => a - b).join(", ");
 
 // ── main ──────────────────────────────────────────────────────
-export function mountSchedule(host, ctx, { sid, canEdit }) {
+export function mountSchedule(host, ctx, { sid, server }) {
+  // Owner always edits; the owner can give edit access to other members. Everyone else sees the schedule document.
+  const isOwner = () => server()?.ownerId === ctx.uid;
+  const canEdit = () => isOwner() || (data.editors || []).includes(ctx.uid);
+  let preview = false;
   const ref = doc(db, "servers", sid, "schedule", "main");
   let data = EMPTY();
   let dragging = false, pending = null, loaded = false;
@@ -51,22 +55,31 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
   const boneWrap = h("details", { class: "sb-bone", open: true }, h("summary", {}, icon("back"), h("span", {}, "Boneyard"), h("span", { class: "sb-bone-count" })), boneEl);
 
   const tb = (ic, label, fn, cls = "") => h("button", { class: `btn sm ${cls}`, onclick: fn }, icon(ic), h("span", {}, label));
-  const toolbar = h("div", { class: "sb-toolbar" },
-    canEdit ? [
-      tb("plus", "Scene", () => sheet(null), "primary"),
-      tb("calendar", "Day break", addDayBreak),
-      tb("edit", "Banner", () => bannerModal(null)),
-    ] : null,
-    h("div", { class: "grow" }),
-    tb("users", "Cast", castModal, "ghost"),
-    canEdit ? tb("sliders", "Dates", settingsModal, "ghost") : null,
-    tb("file", "Print", printBoard, "ghost"),
-  );
+  const toolbar = h("div", { class: "sb-toolbar" });
+  const drawToolbar = () => {
+    const editor = canEdit();
+    toolbar.replaceChildren(...[
+      editor && !preview ? [
+        tb("plus", "Scene", () => sheet(null), "primary"),
+        tb("calendar", "Day break", addDayBreak),
+        tb("edit", "Banner", () => bannerModal(null)),
+      ] : null,
+      editor && preview ? h("span", { class: "sb-preview-note" }, icon("users"), "This is what the cast & crew see") : null,
+      h("div", { class: "grow" }),
+      editor && !preview ? tb("users", "Cast", castModal, "ghost") : null,
+      editor && !preview ? tb("sliders", "Dates", settingsModal, "ghost") : null,
+      isOwner() && !preview ? tb("lock", "Access", accessModal, "ghost") : null,
+      editor ? tb(preview ? "edit" : "feed", preview ? "Back to editing" : "Preview", () => { preview = !preview; render(); }, preview ? "primary" : "ghost") : null,
+      tb("file", "Print", printBoard, "ghost"),
+    ].flat().filter(Boolean));
+  };
+  const docEl = h("div", { class: "sb-doc-wrap" });
   const legend = h("div", { class: "sb-legend" },
     [["s-int-day", "Int Day"], ["s-ext-day", "Ext Day"], ["s-int-night", "Int Night"], ["s-ext-night", "Ext Night"], ["s-dawn", "Dawn / Dusk"]]
       .map(([c, l]) => h("span", {}, h("i", { class: c }), l)));
 
-  host.replaceChildren(h("div", { class: "sb" }, toolbar, summary, h("div", { class: "sb-scroll" }, boardEl, boneWrap, legend)));
+  const scrollEl = h("div", { class: "sb-scroll" }, boardEl, boneWrap, legend);
+  host.replaceChildren(h("div", { class: "sb" }, toolbar, summary, scrollEl, docEl));
 
   ctx.track(onSnapshot(ref, (snap) => {
     const next = snap.exists() ? { ...EMPTY(), ...snap.data() } : EMPTY();
@@ -93,6 +106,10 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
 
   // ── rendering ──
   function render() {
+    drawToolbar();
+    const docMode = !canEdit() || preview;
+    scrollEl.hidden = docMode; summary.hidden = docMode; docEl.hidden = !docMode;
+    if (docMode) { renderDoc(); return; }
     const before = new Map([...host.querySelectorAll(".strip[data-id]")].map((el) => [el.dataset.id, el.getBoundingClientRect().top]));
     const cast = data.cast || [];
     let day = 1, pages = 0, scenes = 0, totalPages = 0, totalScenes = 0, days = 0;
@@ -105,10 +122,10 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
       } else if (it.type === "banner") rows.push(bannerRow(it, i, "board"));
       else { pages += it.pages || 0; scenes++; totalPages += it.pages || 0; totalScenes++; rows.push(sceneRow(it, i, "board", cast)); }
     });
-    if (scenes) rows.push(h("div", { class: "sb-open-day" }, `Day ${day} so far: ${fmtPages(pages)} pgs · ${scenes} scene${scenes === 1 ? "" : "s"}`, canEdit ? h("button", { class: "linkish", onclick: addDayBreak }, "End day here") : null));
+    if (scenes) rows.push(h("div", { class: "sb-open-day" }, `Day ${day} so far: ${fmtPages(pages)} pgs · ${scenes} scene${scenes === 1 ? "" : "s"}`, canEdit() ? h("button", { class: "linkish", onclick: addDayBreak }, "End day here") : null));
     if (!data.board.length) rows.push(h("div", { class: "sb-empty" },
       h("b", {}, loaded ? "Your stripboard is empty" : "Loading…"),
-      loaded ? h("span", {}, canEdit ? "Add scenes, then drag them into shooting order and drop day breaks between days." : "Nothing scheduled yet.") : null));
+      loaded ? h("span", {}, canEdit() ? "Add scenes, then drag them into shooting order and drop day breaks between days." : "Nothing scheduled yet.") : null));
     boardEl.replaceChildren(...rows);
 
     boneEl.replaceChildren(...(data.boneyard.length
@@ -136,7 +153,7 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
   const stat = (v, l) => h("div", { class: "sb-stat" }, h("b", {}, v), h("span", {}, l));
 
   function handle(it, list, idx) {
-    if (!canEdit) return null;
+    if (!canEdit()) return null;
     return h("span", { class: "sb-handle", title: "Drag to move", onpointerdown: (e) => startDrag(e, it, list, idx) }, h("i"), h("i"), h("i"));
   }
 
@@ -160,6 +177,68 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
   function bannerRow(it, idx, list) {
     return h("div", { class: "strip banner", style: { "--bc": it.color || "#ff9f0a" }, dataset: { id: it.id, list, idx }, onclick: (e) => { if (!e.target.closest(".sb-handle")) bannerModal(it); } },
       handle(it, list, idx), h("span", { class: "banner-t" }, it.text || "Banner"));
+  }
+
+  // ── Read-only "exported" shooting schedule (what cast & crew see) ──
+  function renderDoc() {
+    const cast = data.cast || [];
+    const castName = (id) => { const c = cast.find((x) => x.id === id); return c ? `${c.num}. ${c.character}` : null; };
+    const days = []; let cur = { items: [], pages: 0 };
+    for (const it of data.board) {
+      if (it.type === "day") { days.push(cur); cur = { items: [], pages: 0 }; }
+      else { cur.items.push(it); if (it.type === "scene") cur.pages += it.pages || 0; }
+    }
+    const unscheduled = cur.items.filter((x) => x.type === "scene").length ? cur : null;
+    const totalPages = days.reduce((a, d) => a + d.pages, 0);
+    const longDate = (d) => d ? d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : "";
+    const first = dayDate(data.startDate, 1, data.skipWeekends), last = days.length ? dayDate(data.startDate, days.length, data.skipWeekends) : null;
+
+    const row = (it) => it.type === "banner"
+      ? h("div", { class: "doc-banner", style: { "--bc": it.color || "#ff9f0a" } }, it.text)
+      : h("div", { class: "doc-row" },
+          h("span", { class: `doc-chip ${stripClass(it)}` }),
+          h("span", { class: "doc-sc" }, it.scene || "—"),
+          h("div", { class: "doc-set" }, h("b", {}, `${it.ie}. ${it.set || "UNTITLED SET"} — ${it.dn}`), it.synopsis ? h("span", {}, it.synopsis) : null,
+            it.location ? h("span", { class: "doc-loc" }, icon("pin"), it.location) : null),
+          h("span", { class: "doc-cast" }, (it.cast || []).map(castName).filter(Boolean).join(", ")),
+          h("span", { class: "doc-pg" }, fmtPages(it.pages || 0)));
+    const dayBlock = (d, n) => h("section", { class: "doc-day" },
+      h("header", { class: "doc-day-h" },
+        h("b", {}, n ? `Day ${n} of ${days.length}` : "Not yet scheduled"),
+        n && data.startDate ? h("span", {}, longDate(dayDate(data.startDate, n, data.skipWeekends))) : null),
+      h("div", { class: "doc-cols" }, h("span"), h("span", {}, "Sc."), h("span", {}, "Set / description"), h("span", {}, "Cast"), h("span", {}, "Pages")),
+      d.items.map(row),
+      h("footer", { class: "doc-day-f" }, n ? `End of Day ${n}` : "", h("span", {}, `Total pages: ${fmtPages(d.pages)}`)));
+
+    docEl.replaceChildren(h("article", { class: "sb-doc" },
+      h("header", { class: "doc-head" },
+        h("div", {}, h("div", { class: "doc-kicker" }, "Shooting schedule"), h("h1", {}, server()?.name || "Production")),
+        h("div", { class: "doc-meta" },
+          h("div", {}, h("span", {}, "Shoot days"), h("b", {}, days.length)),
+          h("div", {}, h("span", {}, "Pages"), h("b", {}, fmtPages(totalPages))),
+          first ? h("div", {}, h("span", {}, "Dates"), h("b", {}, `${fmtDate(first)}${last && days.length > 1 ? " – " + fmtDate(last) : ""}`)) : null)),
+      days.length || unscheduled ? [...days.map((d, i) => dayBlock(d, i + 1)), unscheduled ? dayBlock(unscheduled, 0) : null]
+        : h("p", { class: "doc-empty" }, "The schedule hasn't been made yet. Check back soon."),
+      cast.length ? h("section", { class: "doc-castlist" }, h("h2", {}, "Cast"),
+        h("div", {}, cast.slice().sort((a, b) => a.num - b.num).map((c) => h("div", {}, h("b", {}, c.num), ` ${c.character}`, c.actor ? h("span", {}, ` — ${c.actor}`) : null)))) : null,
+      h("footer", { class: "doc-foot" }, data.updatedAt?.toDate ? `Updated ${data.updatedAt.toDate().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""),
+    ));
+  }
+
+  // ── Owner: choose who can edit ──
+  async function accessModal() {
+    const { getUser } = await import("../people.js");
+    const members = (await Promise.all((server()?.members || []).map((id) => getUser(id)))).filter(Boolean);
+    const editors = new Set(data.editors || []);
+    const list = h("div", { class: "toggles" }, members.map((u) => {
+      const owner = u.id === server().ownerId;
+      const box = h("input", { type: "checkbox", checked: owner || editors.has(u.id), disabled: owner, onchange: (e) => { e.target.checked ? editors.add(u.id) : editors.delete(u.id); } });
+      return h("label", { class: "toggle-row" }, h("span", {}, h("b", {}, u.name), h("small", {}, owner ? "Owner — can always edit" : (u.crafts || []).slice(0, 2).join(" · ") || `@${u.handle}`)), box, h("i", { class: "switch" }));
+    }));
+    const save = h("button", { class: "btn primary", onclick: () => { m.close(); mutate((d) => { d.editors = [...editors].filter((id) => id !== server().ownerId); }); toast("Access updated"); } }, "Save");
+    const m = modal({ title: "Who can edit the schedule", body: h("div", { class: "stack" },
+      h("p", { class: "dim small" }, "Editors use the stripboard. Everyone else in the server sees the finished shooting schedule."), list),
+      actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save] });
   }
 
   // ── drag & drop (mouse + touch) ──
@@ -241,13 +320,13 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
   function addDayBreak() { mutate((d) => d.board.push({ id: rid(8), type: "day" })); }
 
   function dayMenu(it) {
-    if (!canEdit) return;
+    if (!canEdit()) return;
     const m = modal({ title: "Day break", body: h("div", { class: "menu" },
       h("button", { class: "menu-item danger-t", onclick: () => { m.close(); mutate((d) => { d.board = d.board.filter((x) => x.id !== it.id); }); } }, icon("trash"), "Remove day break")) });
   }
 
   function bannerModal(it) {
-    if (it && !canEdit) return;
+    if (it && !canEdit()) return;
     const text = h("input", { value: it?.text || "", maxlength: 80, placeholder: "e.g. COMPANY MOVE, LUNCH, HOLIDAY" });
     let color = it?.color || BANNER_COLORS[0][0];
     const sw = h("div", { class: "sb-swatches" });
@@ -269,9 +348,9 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
   // Breakdown sheet — create or edit a scene strip
   function sheet(s, list = "board") {
     const editing = !!s;
-    if (!editing && !canEdit) return;
+    if (!editing && !canEdit()) return;
     const v = s ? structuredClone(s) : { id: rid(8), type: "scene", scene: "", ie: "INT", dn: "DAY", set: "", synopsis: "", pages: 8, scriptDay: "", location: "", cast: [], el: {} };
-    const ro = !canEdit;
+    const ro = !canEdit();
     const inp = (val, attrs = {}) => h("input", { value: val || "", disabled: ro, ...attrs });
     const scene = inp(v.scene, { placeholder: "12A", maxlength: 10 });
     const ie = select(IE, v.ie, { disabled: ro });
@@ -286,7 +365,7 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
     const castEl = h("div", { class: "chips" });
     const drawCast = () => castEl.replaceChildren(...((data.cast || []).length
       ? data.cast.slice().sort((a, b) => a.num - b.num).map((c) => h("button", { type: "button", disabled: ro, class: `chip ${castSel.has(c.id) ? "on" : ""}`, onclick: () => { castSel.has(c.id) ? castSel.delete(c.id) : castSel.add(c.id); drawCast(); } }, `${c.num}. ${c.character}`))
-      : [h("span", { class: "dim small" }, "No cast yet. "), canEdit ? h("button", { type: "button", class: "linkish", onclick: () => castModal(drawCast) }, "Add cast members") : null]));
+      : [h("span", { class: "dim small" }, "No cast yet. "), canEdit() ? h("button", { type: "button", class: "linkish", onclick: () => castModal(drawCast) }, "Add cast members") : null]));
     drawCast();
     const els = Object.fromEntries(ELEMENTS.map(([k, l]) => [k, h("textarea", { rows: 2, disabled: ro, placeholder: "One per line" }, (v.el || {})[k] || "")]));
     const notes = h("textarea", { rows: 2, disabled: ro, placeholder: "Notes" }, v.notes || "");
@@ -347,12 +426,12 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
     let cast = structuredClone(data.cast || []);
     const draw = () => rows.replaceChildren(...(cast.length ? cast.slice().sort((a, b) => a.num - b.num).map((c) => h("div", { class: "cast-row" },
       h("span", { class: "cast-num" }, c.num),
-      canEdit ? h("input", { value: c.character, placeholder: "Character", oninput: (e) => { c.character = e.target.value.toUpperCase(); } }) : h("b", {}, c.character),
-      canEdit ? h("input", { value: c.actor || "", placeholder: "Actor (optional)", oninput: (e) => { c.actor = e.target.value; } }) : h("span", { class: "dim" }, c.actor || ""),
-      canEdit ? h("button", { class: "icon-btn sm", title: "Remove", onclick: () => { cast = cast.filter((x) => x.id !== c.id); draw(); } }, icon("x")) : null,
+      canEdit() ? h("input", { value: c.character, placeholder: "Character", oninput: (e) => { c.character = e.target.value.toUpperCase(); } }) : h("b", {}, c.character),
+      canEdit() ? h("input", { value: c.actor || "", placeholder: "Actor (optional)", oninput: (e) => { c.actor = e.target.value; } }) : h("span", { class: "dim" }, c.actor || ""),
+      canEdit() ? h("button", { class: "icon-btn sm", title: "Remove", onclick: () => { cast = cast.filter((x) => x.id !== c.id); draw(); } }, icon("x")) : null,
     )) : [h("p", { class: "dim small" }, "No cast members yet.")]));
     draw();
-    const add = canEdit ? h("button", { class: "btn ghost sm", onclick: () => {
+    const add = canEdit() ? h("button", { class: "btn ghost sm", onclick: () => {
       const num = Math.max(0, ...cast.map((c) => c.num)) + 1;
       cast.push({ id: rid(6), num, character: "", actor: "" }); draw();
       rows.querySelector(".cast-row:last-child input")?.focus();
@@ -364,7 +443,7 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
       setTimeout(() => after?.(), 50);
     } }, "Save");
     const m = modal({ title: "Cast list", body: h("div", { class: "stack" }, h("p", { class: "dim small" }, "Cast ID numbers show on each strip. Numbers stay the same if you remove someone."), rows, add),
-      actions: canEdit ? [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save] : [h("button", { class: "btn ghost", onclick: () => m.close() }, "Close")] });
+      actions: canEdit() ? [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save] : [h("button", { class: "btn ghost", onclick: () => m.close() }, "Close")] });
   }
 
   function settingsModal() {
@@ -378,12 +457,14 @@ export function mountSchedule(host, ctx, { sid, canEdit }) {
   }
 
   function printBoard() {
+    // always print the clean schedule document
+    const was = preview;
+    preview = true; render();
     document.body.classList.add("printing-sb");
-    host.classList.add("sb-print-target");
     setTimeout(() => {
       window.print();
       document.body.classList.remove("printing-sb");
-      host.classList.remove("sb-print-target");
-    }, 50);
+      preview = was; render();
+    }, 80);
   }
 }
