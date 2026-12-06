@@ -16,6 +16,22 @@ export function getUser(uid, fresh = false) {
 }
 export const primeUser = (u) => u && cache.set(u.id, Promise.resolve(u));
 
+/**
+ * Posts and messages store a copy of the author's photo from when they were sent.
+ * This swaps every avatar inside `root` for the person's current photo.
+ */
+export function refreshAvatars(root) {
+  root?.querySelectorAll?.("[data-uid]").forEach((el) => {
+    const uid = el.dataset.uid;
+    getUser(uid).then((u) => {
+      if (!u || !el.isConnected) return;
+      const cur = el.tagName === "IMG" ? el.getAttribute("src") : null;
+      if ((u.photo || null) === cur) return;
+      el.replaceWith(avatar(u, +el.dataset.size || 36));
+    });
+  });
+}
+
 export const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
 
 /** Profile edit form, used for onboarding and editing. */
