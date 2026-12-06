@@ -34,7 +34,7 @@ function markDone() {
 
 function targetFor(step) {
   if (!step.nav) return null;
-  const mobile = matchMedia("(max-width: 760px)").matches;
+  const mobile = document.documentElement.classList.contains("force-phone") || matchMedia("(max-width: 760px)").matches;
   let el;
   if (step.nav === "notifs") el = mobile ? document.querySelector(".feed-bell") : document.querySelector('.rail button[title="Notifications"]');
   else if (step.nav === "u") el = document.querySelector(mobile ? ".mob-me" : ".rail-me");
