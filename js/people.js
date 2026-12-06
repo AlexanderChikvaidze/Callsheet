@@ -1,9 +1,9 @@
 // Users: cache, profile form, profile card, notifications.
 import {
-  db, auth, doc, getDoc, getDocs, runTransaction, serverTimestamp, collection, addDoc, uploadFile, query, where, writeBatch, arrayRemove,
+  db, auth, doc, getDoc, getDocs, runTransaction, serverTimestamp, collection, addDoc, updateDoc, uploadFile, query, where, writeBatch, arrayRemove, arrayUnion,
   GoogleAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider, deleteUser, signOut,
 } from "./fb.js";
-import { h, icon, avatar, modal, field, select, chips, compressImage, pickFile, safeUrl, busy, fail, toast } from "./ui.js";
+import { h, icon, avatar, modal, field, select, chips, compressImage, pickFile, safeUrl, busy, fail, toast, confirmBox } from "./ui.js";
 import { CITIES, CRAFTS } from "./config.js";
 import { state } from "./state.js";
 
@@ -43,6 +43,8 @@ export function profileForm(initial = {}) {
   const insta = h("input", { value: L.instagram || "", placeholder: "@handle" });
   const imdb = h("input", { value: L.imdb || "", placeholder: "imdb.com/name/…" });
   const site = h("input", { value: L.website || "", placeholder: "yoursite.com" });
+  const available = h("input", { type: "checkbox", checked: !!initial.available });
+  const hidden = h("input", { type: "checkbox", checked: !!initial.hidden });
 
   const el = h("div", { class: "pf" },
     h("div", { class: "pf-top" }, avWrap, h("div", { class: "grid2 grow" }, field("Name", name), field("Handle", h("div", { class: "prefix" }, h("span", {}, "@"), handle), "3–20 letters, numbers, _ or ."))),
@@ -50,6 +52,9 @@ export function profileForm(initial = {}) {
     field("What you do (up to 6)", crafts.el),
     field("Bio", bio),
     h("div", { class: "grid2" }, field("Reel", reel), field("Instagram", insta), field("IMDb", imdb), field("Website", site)),
+    h("div", { class: "toggles" },
+      h("label", { class: "toggle-row" }, h("span", {}, h("b", {}, "Available for work"), h("small", {}, "Shows a green dot and puts you at the top of People")), available, h("i", { class: "switch" })),
+      h("label", { class: "toggle-row" }, h("span", {}, h("b", {}, "Hide me from People"), h("small", {}, "Your profile still works, you just won't be listed")), hidden, h("i", { class: "switch" }))),
   );
 
   function values() {
@@ -61,6 +66,8 @@ export function profileForm(initial = {}) {
       crafts: crafts.value(),
       bio: bio.value.trim(),
       links: { reel: reel.value.trim(), instagram: insta.value.trim().replace(/^@/, ""), imdb: imdb.value.trim(), website: site.value.trim() },
+      available: available.checked,
+      hidden: hidden.checked,
     };
     if (!v.name) throw new Error("Add your name.");
     if (!HANDLE_RE.test(v.handle)) throw new Error("Handle must be 3–20 characters: a–z, 0–9, _ or .");
@@ -205,6 +212,43 @@ export function metaLine(p) {
   return [(p.crafts || []).slice(0, 2).join(" · "), p.campus].filter(Boolean).join(" · ");
 }
 
+// ── Block & report ───────────────────────────────────────────
+export const isBlocked = (uid) => !!state.profile?.blocked?.includes(uid);
+
+export async function toggleBlock(p) {
+  const blocked = isBlocked(p.id);
+  if (!blocked && !(await confirmBox(`Block ${p.name}? You won't see their posts or messages, and they can't message you. They won't be told.`, "Block"))) return;
+  try {
+    await updateDoc(doc(db, "users", state.profile.id), { blocked: blocked ? arrayRemove(p.id) : arrayUnion(p.id) });
+    toast(blocked ? `Unblocked ${p.name}` : `Blocked ${p.name}`);
+  } catch (e) { fail(e); }
+}
+
+export function reportModal(p) {
+  const reasons = ["Spam or scam", "Harassment or hate", "Inappropriate content", "Fake profile", "Something else"];
+  const reason = chips(reasons, [reasons[0]], { single: true });
+  const details = h("textarea", { rows: 3, maxlength: 1000, placeholder: "Anything else we should know? (optional)" });
+  const go = h("button", { class: "btn danger", onclick: async () => {
+    busy(go, true, "Sending…");
+    try {
+      await addDoc(collection(db, "reports"), {
+        reporterId: state.profile.id, targetId: p.id, targetName: p.name, targetHandle: p.handle || "",
+        reason: reason.value()[0], details: details.value.trim(), createdAt: serverTimestamp(),
+      });
+      m.close(); toast("Thanks — report sent");
+    } catch (e) { fail(e); busy(go, false); }
+  } }, "Send report");
+  const m = modal({ title: `Report ${p.name}`, body: h("div", { class: "stack" }, field("What's wrong?", reason.el), field("Details", details)),
+    actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), go] });
+}
+
+/** Block / Report menu for someone else's profile. */
+export function userMenu(p) {
+  const m = modal({ title: p.name, body: h("div", { class: "menu" },
+    h("button", { class: "menu-item", onclick: () => { m.close(); toggleBlock(p); } }, icon("x"), isBlocked(p.id) ? "Unblock" : "Block"),
+    h("button", { class: "menu-item danger-t", onclick: () => { m.close(); reportModal(p); } }, icon("bell"), "Report")) });
+}
+
 /** Quick profile popup (click any avatar). */
 export async function openProfileCard(uid) {
   const p = await getUser(uid);
@@ -215,10 +259,11 @@ export async function openProfileCard(uid) {
     title: p.name,
     cls: "card-modal",
     body: h("div", { class: "pcard" },
-      h("div", { class: "pcard-top" }, avatar(p, 72), h("div", {},
+      h("div", { class: "pcard-top" }, avatar(p, 72), h("div", { class: "grow" },
         h("div", { class: "dim" }, `@${p.handle}`),
-        h("div", { class: "small" }, metaLine(p)),
-      )),
+        h("div", { class: "small" }, [p.campus, p.program].filter(Boolean).join(" · ")),
+        p.available ? h("div", { class: "avail-tag" }, h("i", { class: "dot" }), "Available for work") : null,
+      ), p.id !== me?.id ? h("button", { class: "icon-btn", title: "More", onclick: () => { m.close(); userMenu(p); } }, icon("dots")) : null),
       p.crafts?.length ? h("div", { class: "chips static" }, p.crafts.map((c) => h("span", { class: "chip on" }, c))) : null,
       p.bio ? h("p", { class: "pcard-bio" }, p.bio) : null,
       linkRow(p.links),
