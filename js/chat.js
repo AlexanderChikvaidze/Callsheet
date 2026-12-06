@@ -1,7 +1,7 @@
 // Realtime chat pane shared by server channels and DMs.
 import { onSnapshot, query, orderBy, limitToLast, addDoc, deleteDoc, doc, serverTimestamp, uploadFile } from "./fb.js";
 import { h, icon, avatar, linkify, lightbox, timecode, dayKey, dayLabel, toDate, compressImage, pickFile, fail, confirmBox, authorOf, errorBox, empty } from "./ui.js";
-import { openProfileCard, isBlocked } from "./people.js";
+import { openProfileCard, isBlocked, refreshAvatars } from "./people.js";
 
 /**
  * @param host   element to fill
@@ -29,6 +29,7 @@ export function mountChat(host, ctx, opts) {
     msgs.forEach((m) => { m.isNew = !first && !seenIds.has(m.id); seenIds.add(m.id); });
     lastMsgs = msgs;
     (bubbles ? drawBubbles : draw)(msgs);
+    refreshAvatars(list);
     if (atBottom || first) requestAnimationFrame(toBottom);
     first = false;
   }, (e) => list.replaceChildren(errorBox(e))));
