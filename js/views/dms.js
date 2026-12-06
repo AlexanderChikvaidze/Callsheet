@@ -2,7 +2,7 @@
 import {
   db, collection, doc, getDoc, setDoc, updateDoc, query, where, orderBy, limit, getDocs, serverTimestamp,
 } from "../fb.js";
-import { h, icon, avatar, ago, modal, empty, fail } from "../ui.js";
+import { h, icon, avatar, ago, modal, empty, fail, founderMark } from "../ui.js";
 import { mountChat } from "../chat.js";
 import { state, navigate } from "../state.js";
 import { isUnread } from "../app.js";
@@ -76,7 +76,7 @@ export function renderDMs(view, ctx, id) {
     markRead();
     const head = h("header", { class: "chat-head" },
       h("a", { class: "icon-btn only-mobile", href: "#/dm" }, icon("back")),
-      h("button", { class: "plain row gap-s dm-who", onclick: () => openProfileCard(o.id) }, avatar(o, 32), h("div", { class: "left" }, h("h2", {}, o.name), h("div", { class: "dim small" }, `@${o.handle || ""}`))));
+      h("button", { class: "plain row gap-s dm-who", onclick: () => openProfileCard(o.id) }, avatar(o, 32), h("div", { class: "left" }, h("h2", {}, o.name, founderMark(o.id)), h("div", { class: "dim small" }, `@${o.handle || ""}`))));
     mountChat(pane, ctx, {
       col: collection(db, "dms", id, "messages"),
       filesCol: collection(db, "dms", id, "files"),
