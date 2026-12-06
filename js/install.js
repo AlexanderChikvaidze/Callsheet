@@ -4,7 +4,7 @@ import { h, icon, modal } from "./ui.js";
 const KEY = "install-dismissed";
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isPhone = () => matchMedia("(max-width: 760px)").matches;
+const isPhone = () => document.documentElement.classList.contains("force-phone") || matchMedia("(max-width: 760px)").matches;
 
 export function installBanner() {
   try { if (localStorage.getItem(KEY)) return null; } catch {}
