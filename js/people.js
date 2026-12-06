@@ -168,26 +168,29 @@ async function wipeUserData(me) {
   const del = (ref) => ops.push((b) => b.delete(ref));
 
   const q = (col, field) => getDocs(query(collection(db, col), where(field, "==", uid)));
-  const [posts, projects, ownedServers, memberServers, notifs] = await Promise.all([
+  // Note: servers can only be searched by membership (that's what the security rules allow),
+  // and you're always a member of servers you own — so find owned ones from your memberships.
+  const [posts, projects, memberServers, notifs] = await Promise.all([
     q("posts", "authorId"),
     q("projects", "ownerId"),
-    q("servers", "ownerId"),
     getDocs(query(collection(db, "servers"), where("members", "array-contains", uid))),
     getDocs(collection(db, "users", uid, "notifications")),
   ]);
+  const ownedServers = { docs: memberServers.docs.filter((s) => s.data().ownerId === uid) };
 
   posts.forEach((d) => del(d.ref));
   projects.forEach((d) => del(d.ref));
   for (const s of ownedServers.docs) {
     (await getDocs(collection(s.ref, "channels"))).forEach((c) => del(c.ref));
-    if (s.data().inviteCode) del(doc(db, "invites", s.data().inviteCode));
+    // only delete records that still exist (the rules refuse deletes of missing invites/handles)
+    if (s.data().inviteCode && (await getDoc(doc(db, "invites", s.data().inviteCode))).exists()) del(doc(db, "invites", s.data().inviteCode));
     del(s.ref);
   }
   const owned = new Set(ownedServers.docs.map((s) => s.id));
   memberServers.forEach((s) => { if (!owned.has(s.id)) ops.push((b) => b.update(s.ref, { members: arrayRemove(uid) })); });
   (me.applied || []).forEach((pid) => del(doc(db, "projects", pid, "applications", uid)));
   notifs.forEach((d) => del(d.ref));
-  if (me.handle) del(doc(db, "handles", me.handle));
+  if (me.handle && (await getDoc(doc(db, "handles", me.handle))).data()?.uid === uid) del(doc(db, "handles", me.handle));
   del(doc(db, "users", uid));   // last, so the rest can still check who you are
 
   for (let i = 0; i < ops.length; i += 400) {
