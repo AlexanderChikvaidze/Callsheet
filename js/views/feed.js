@@ -39,7 +39,7 @@ export function renderFeed(view, ctx) {
 function composer(ctx) {
   let file = null;
   const me = ctx.me;
-  const ta = h("textarea", { rows: 2, maxlength: 2200, placeholder: "What are you shooting?" });
+  const ta = h("textarea", { rows: 2, maxlength: 2200, placeholder: "Share something…" });
   const preview = h("div", { class: "post-preview", hidden: true });
   const post = h("button", { class: "btn primary sm post-btn", onclick: submit }, "Post");
   const refresh = () => el.classList.toggle("ready", !!(ta.value.trim() || file));
