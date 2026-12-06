@@ -4,7 +4,7 @@ import {
   serverTimestamp, arrayUnion, arrayRemove, increment, writeBatch, uploadFile,
 } from "../fb.js";
 import { h, icon, avatar, linkify, ago, compressImage, pickFile, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton } from "../ui.js";
-import { openProfileCard, notify, metaLine, isBlocked } from "../people.js";
+import { openProfileCard, notify, metaLine, isBlocked, refreshAvatars } from "../people.js";
 import { state } from "../state.js";
 
 export function renderFeed(view, ctx) {
@@ -32,6 +32,7 @@ export function renderFeed(view, ctx) {
       if (list.children[i] !== c.el) list.insertBefore(c.el, list.children[i] || null);
     });
     for (const [id, c] of cards) if (!seen.has(id)) { c.destroy(); cards.delete(id); }
+    refreshAvatars(list);
   }, (e) => list.replaceChildren(errorBox(e))));
   ctx.track(() => cards.forEach((c) => c.destroy()));
 }
@@ -154,6 +155,7 @@ function postCard(p, ctx) {
             b.commit().catch(fail);
           } }, icon("x")) : null);
       }));
+      refreshAvatars(list);
     }, (e) => list.replaceChildren(errorBox(e)));
     inp.focus();
   }
