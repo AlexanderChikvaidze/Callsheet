@@ -188,11 +188,12 @@ async function wipeUserData(me) {
   const q = (col, field) => getDocs(query(collection(db, col), where(field, "==", uid)));
   // Note: servers can only be searched by membership (that's what the security rules allow),
   // and you're always a member of servers you own — so find owned ones from your memberships.
-  const [posts, projects, memberServers, notifs] = await Promise.all([
+  const [posts, projects, memberServers, notifs, tools] = await Promise.all([
     q("posts", "authorId"),
     q("projects", "ownerId"),
     getDocs(query(collection(db, "servers"), where("members", "array-contains", uid))),
     getDocs(collection(db, "users", uid, "notifications")),
+    getDocs(collection(db, "users", uid, "tools")).catch(() => ({ forEach() {} })),
   ]);
   const ownedServers = { docs: memberServers.docs.filter((s) => s.data().ownerId === uid) };
 
@@ -208,6 +209,7 @@ async function wipeUserData(me) {
   memberServers.forEach((s) => { if (!owned.has(s.id)) ops.push((b) => b.update(s.ref, { members: arrayRemove(uid) })); });
   (me.applied || []).forEach((pid) => del(doc(db, "projects", pid, "applications", uid)));
   notifs.forEach((d) => del(d.ref));
+  tools.forEach((d) => del(d.ref));
   if (me.handle && (await getDoc(doc(db, "handles", me.handle))).data()?.uid === uid) del(doc(db, "handles", me.handle));
   del(doc(db, "users", uid));   // last, so the rest can still check who you are
 
