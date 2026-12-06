@@ -61,6 +61,7 @@ export function renderServer(view, ctx, sid, cid) {
       h("button", { class: "btn primary sm", onclick: () => joinServer(sid).catch(fail) }, "Join server"));
     const chatOpts = {
       col: collection(db, "servers", sid, "channels", cid, "messages"),
+      filesCol: collection(db, "servers", sid, "channels", cid, "files"),
       placeholder: `Message #${ch?.name || ""}`, canPost: isMember(), lockedBar, canModerate: isOwner(),
       emptyTitle: `Welcome to #${ch?.name || ""}`,
     };
