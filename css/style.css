@@ -1161,3 +1161,25 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
   .doc-meta { flex-wrap: wrap; gap: 10px 18px; }
   .doc-meta span, .doc-meta div:not(:last-child) b { white-space: nowrap; }
 }
+
+/* ── File attachments ──────────────────────────────────── */
+.file-card { display: flex; align-items: center; gap: 12px; width: min(340px, 100%); margin-top: 6px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; text-align: left; color: var(--text);
+  transition: background-color .2s ease, transform .2s var(--spring); }
+.file-card:hover { background: var(--panel2); }
+.file-card:active { transform: scale(.98); }
+.file-card.busy { opacity: .75; cursor: progress; }
+.fc-ext { flex: none; display: grid; place-items: center; width: 42px; height: 48px; border-radius: 8px; background: #3a3a3c; color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; }
+.fc-ext.pdf { background: #e5483e; } .fc-ext.video { background: #8e5cf6; } .fc-ext.audio { background: #ff9f0a; }
+.fc-ext.zip { background: #636366; } .fc-ext.sheet { background: #30a46c; } .fc-ext.doc { background: #2f7ff5; }
+.fc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fc-text b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-sub { font-size: 12.5px; color: var(--dim); }
+.fc-dl { width: 18px; height: 18px; color: var(--dim); transform: rotate(180deg); }
+.b-row.mine .file-card { border-color: transparent; background: var(--accent); color: #fff; }
+.b-row.mine .file-card .fc-sub, .b-row.mine .file-card .fc-dl { color: rgba(255, 255, 255, .8); }
+.b-row.mine .file-card .fc-ext { background: rgba(255, 255, 255, .22); }
+.b-stack .file-card { margin-top: 0; }
+.comp-preview.is-file { display: flex; align-items: center; gap: 10px; padding: 8px 40px 8px 8px; background: var(--panel); border-radius: 12px; max-width: 360px; }
+.comp-preview.is-file .icon-btn { top: 50%; transform: translateY(-50%); background: transparent; color: var(--dim); }
+.comp-progress { font-size: 12.5px; color: var(--dim); padding: 0 6px 6px; }
+.chat.drop-on .msgs-scroll, .pane-chat.drop-on .msgs-scroll { outline: 2px dashed var(--accent); outline-offset: -10px; border-radius: 14px; }
