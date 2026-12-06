@@ -3,7 +3,7 @@ import {
   db, auth, doc, getDoc, getDocs, runTransaction, serverTimestamp, collection, addDoc, updateDoc, uploadFile, query, where, writeBatch, arrayRemove, arrayUnion,
   GoogleAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential, EmailAuthProvider, deleteUser, signOut,
 } from "./fb.js";
-import { h, icon, avatar, modal, field, select, chips, compressImage, pickFile, safeUrl, busy, fail, toast, confirmBox } from "./ui.js";
+import { h, icon, avatar, modal, field, select, chips, compressImage, pickFile, safeUrl, busy, fail, toast, confirmBox, founderMark } from "./ui.js";
 import { CITIES, CRAFTS } from "./config.js";
 import { state } from "./state.js";
 
@@ -279,6 +279,7 @@ export async function openProfileCard(uid) {
     cls: "card-modal",
     body: h("div", { class: "pcard" },
       h("div", { class: "pcard-top" }, avatar(p, 72), h("div", { class: "grow" },
+        founderMark(p.id, true),
         h("div", { class: "dim" }, `@${p.handle}`),
         h("div", { class: "small" }, [p.campus, p.program].filter(Boolean).join(" · ")),
         p.available ? h("div", { class: "avail-tag" }, h("i", { class: "dot" }), "Available for work") : null,
