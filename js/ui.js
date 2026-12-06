@@ -1,5 +1,5 @@
 // Small UI kit: element builder, icons, modals, toasts, formatting, images.
-import { USE_STORAGE } from "./config.js";
+import { USE_STORAGE, FOUNDERS, SITE } from "./config.js";
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -352,4 +352,10 @@ export function lightbox(img) {
   const onKey = (e) => e.key === "Escape" && close();
   ov.addEventListener("click", close);
   document.addEventListener("keydown", onKey);
+}
+
+/** "Holy Father" tag next to a name (only for accounts in FOUNDERS). `label` = the larger version for profiles. */
+export function founderMark(uid, label = false) {
+  if (!uid || !FOUNDERS.includes(uid)) return null;
+  return h("span", { class: `founder-pill ${label ? "" : "sm"}`, title: `Creator of ${SITE.name}` }, "Holy Father");
 }
