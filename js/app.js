@@ -129,6 +129,7 @@ function mountShell() {
 
   window.addEventListener("hashchange", route);
   route();
+  import("./tour.js").then((t) => t.maybeStartTour());
 }
 
 export function isUnread(dm, uid) {
