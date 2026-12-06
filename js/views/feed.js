@@ -9,13 +9,15 @@ import { openProfileCard, notify, metaLine, isBlocked, refreshAvatars } from "..
 import { state } from "../state.js";
 
 export function renderFeed(view, ctx) {
+  const installSlot = h("div", { class: "install-slot" });
+  import("../install.js").then((m) => { const b = m.installBanner(); if (b) installSlot.append(b); });
   view.classList.add("feed-view");
   const list = h("div", { class: "posts" }, skeleton("post", 2));
   view.append(
     h("header", { class: "view-head" }, h("div", { class: "row between" }, h("h1", {}, "Feed"),
       h("button", { class: "icon-btn only-mobile feed-bell", title: "Notifications", onclick: async () => (await import("../app.js")).openNotifications() },
         icon("bell"), h("span", { class: "badge nb", hidden: !(state.notifs || []).some((n) => !n.read) }, (state.notifs || []).filter((n) => !n.read).length)))),
-    h("div", { class: "feed-grid" }, h("div", { class: "feed-col" }, composer(ctx), list)),
+    h("div", { class: "feed-grid" }, h("div", { class: "feed-col" }, installSlot, composer(ctx), list)),
   );
 
   const cards = new Map();
