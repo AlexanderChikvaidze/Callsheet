@@ -68,7 +68,7 @@ export function renderServer(view, ctx, sid, cid) {
 
     // #scheduling: a Movie Magic-style stripboard, with the channel chat in a second tab
     const body = h("div", { class: "pane-body" });
-    const tabs = chips(["Stripboard", "Chat"], ["Stripboard"], { single: true, segmented: true });
+    const tabs = chips(["Schedule", "Chat"], ["Schedule"], { single: true, segmented: true });
     tabs.el.classList.add("pane-tabs");
     head.insertBefore(tabs.el, head.querySelector(".grow"));
     pane.classList.remove("chat");
@@ -81,12 +81,12 @@ export function renderServer(view, ctx, sid, cid) {
         chatHost.hidden = false;
       } else {
         if (chatHost) chatHost.hidden = true;
-        if (!sbHost) { sbHost = h("div", { class: "pane-sb" }); body.append(sbHost); (await import("./schedule.js")).mountSchedule(sbHost, ctx, { sid, canEdit: isMember() }); }
+        if (!sbHost) { sbHost = h("div", { class: "pane-sb" }); body.append(sbHost); (await import("./schedule.js")).mountSchedule(sbHost, ctx, { sid, server: () => server }); }
         sbHost.hidden = false;
       }
     };
     tabs.el.addEventListener("change", () => show(tabs.value()[0]));
-    show("Stripboard");
+    show("Schedule");
   }
 
   function drawSide() {
