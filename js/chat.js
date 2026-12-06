@@ -2,6 +2,7 @@
 import { onSnapshot, query, orderBy, limitToLast, addDoc, deleteDoc, doc, serverTimestamp, uploadFile } from "./fb.js";
 import { h, icon, avatar, linkify, lightbox, timecode, dayKey, dayLabel, toDate, compressImage, pickFile, fail, confirmBox, authorOf, errorBox, empty } from "./ui.js";
 import { openProfileCard, isBlocked, refreshAvatars } from "./people.js";
+import { uploadAttachment, deleteAttachment, fileCard, fmtSize, extOf, MAX_FILE } from "./files.js";
 
 /**
  * @param host   element to fill
@@ -10,7 +11,8 @@ import { openProfileCard, isBlocked, refreshAvatars } from "./people.js";
  */
 export function mountChat(host, ctx, opts) {
   const { col, head, placeholder = "Message", canPost = true, lockedBar, canModerate = false, onSent, emptyTitle = "No messages yet",
-    bubbles = false, seenAt = null, emptyEl = null } = opts;
+    bubbles = false, seenAt = null, emptyEl = null, filesCol = null } = opts;
+  const removeMsg = (m) => deleteDoc(doc(col, m.id)).then(() => m.file && filesCol && deleteAttachment(m.file, filesCol)).catch(fail);
   const list = h("div", { class: `msgs ${bubbles ? "bubbles" : ""}` });
   let lastMsgs = [];
   const scroller = h("div", { class: "msgs-scroll" }, list);
@@ -66,11 +68,12 @@ export function mountChat(host, ctx, opts) {
     const content = [];
     if (m.image) content.push(h("button", { class: "b-img plain", onclick: (e) => lightbox(e.currentTarget.querySelector("img")) },
       h("img", { src: m.image.url, width: m.image.w, height: m.image.h, alt: "", loading: "lazy", onload: () => atBottom && toBottom() })));
+    if (m.file) content.push(fileCard(m.file, filesCol));
     if (m.text) content.push(h("div", { class: "bubble" }, linkify(m.text)));
     return h("div", { class: `b-row ${mine ? "mine" : "theirs"} ${firstOf ? "first" : ""} ${lastOf ? "last" : ""} ${m.isNew ? "msg-new" : ""}`, onclick: mine ? tap : null, title: fmtTime(m.createdAt) },
       !mine ? (lastOf ? h("button", { class: "b-av plain", onclick: () => openProfileCard(m.authorId) }, avatar({ ...m.author, id: m.authorId }, 28)) : h("span", { class: "b-av" })) : null,
       h("div", { class: "b-stack" }, content),
-      mine ? h("button", { class: "b-unsend", onclick: async () => { if (await confirmBox("Unsend this message?", "Unsend")) deleteDoc(doc(col, m.id)).catch(fail); } }, "Unsend") : null);
+      mine ? h("button", { class: "b-unsend", onclick: async () => { if (await confirmBox("Unsend this message?", "Unsend")) removeMsg(m); } }, "Unsend") : null);
   }
 
   function draw(msgs) {
@@ -96,10 +99,11 @@ export function mountChat(host, ctx, opts) {
       m.text ? h("div", { class: "msg-text" }, linkify(m.text)) : null,
       m.image ? h("button", { class: "msg-img plain", onclick: (e) => lightbox(e.currentTarget.querySelector("img")) },
         h("img", { src: m.image.url, width: m.image.w, height: m.image.h, loading: "lazy", alt: "", onload: () => atBottom && toBottom() })) : null,
+      m.file ? fileCard(m.file, filesCol) : null,
     );
     const tools = (mine || canModerate)
       ? h("div", { class: "msg-tools" }, h("button", { class: "icon-btn sm", title: "Delete", onclick: async () => {
-          if (await confirmBox("Delete this message?")) deleteDoc(doc(col, m.id)).catch(fail);
+          if (await confirmBox("Delete this message?")) removeMsg(m);
         } }, icon("trash")))
       : null;
     const tap = (e) => { if (!e.target.closest("button,a")) e.currentTarget.classList.toggle("tools-on"); };
@@ -131,13 +135,19 @@ export function mountChat(host, ctx, opts) {
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
+    const progress = h("div", { class: "comp-progress", hidden: true });
     const setFile = (f) => {
+      if (f && !f.type.startsWith("image/") && f.size > MAX_FILE) { fail(new Error(`Files can be up to ${fmtSize(MAX_FILE)}. For bigger files, share a Google Drive or Dropbox link.`)); return; }
       file = f;
       prev.hidden = !f;
-      prev.replaceChildren(...(f ? [h("img", { src: URL.createObjectURL(f) }), h("button", { class: "icon-btn sm", onclick: () => setFile(null) }, icon("x"))] : []));
+      const remove = h("button", { class: "icon-btn sm", onclick: () => setFile(null) }, icon("x"));
+      prev.classList.toggle("is-file", !!f && !f.type.startsWith("image/"));
+      prev.replaceChildren(...(!f ? [] : f.type.startsWith("image/")
+        ? [h("img", { src: URL.createObjectURL(f) }), remove]
+        : [h("span", { class: "fc-ext" }, extOf(f.name)), h("span", { class: "fc-text" }, h("b", {}, f.name), h("span", { class: "fc-sub" }, fmtSize(f.size))), remove]));
     };
     ta.addEventListener("paste", (e) => {
-      const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));
+      const f = [...(e.clipboardData?.files || [])][0];
       if (f) { e.preventDefault(); setFile(f); }
     });
     let sending = false;
@@ -147,21 +157,29 @@ export function mountChat(host, ctx, opts) {
       sending = true; sendBtn.disabled = true;
       const me = ctx.me;
       try {
-        let image = null;
-        if (file) {
+        let image = null, att = null;
+        if (file && file.type.startsWith("image/") && !/gif|svg/.test(file.type)) {
           const c = await compressImage(file, 1600);
           image = { url: await uploadFile(`chat/${me.id}/${Date.now()}.jpg`, c.blob), w: c.w, h: c.h };
+        } else if (file) {
+          progress.hidden = false; progress.textContent = `Uploading ${file.name}…`;
+          att = await uploadAttachment(file, filesCol, me.id, (p) => { progress.textContent = `Uploading ${file.name}… ${Math.round(p * 100)}%`; });
+          progress.hidden = true;
         }
-        const msg = { authorId: me.id, author: authorOf(me), text, image, createdAt: serverTimestamp() };
+        const msg = { authorId: me.id, author: authorOf(me), text, image, ...(att ? { file: att } : {}), createdAt: serverTimestamp() };
         ta.value = ""; grow(); setFile(null);
         atBottom = true;
         await addDoc(col, msg);
         onSent?.(msg);
-      } catch (e) { fail(e); }
+      } catch (e) { fail(e); progress.hidden = true; }
       sending = false; sendBtn.disabled = false; ta.focus();
     }
-    return h("div", { class: "composer-bar" }, prev, h("div", { class: "comp-row" },
-      h("button", { class: "icon-btn", title: "Attach image", onclick: async () => { const f = await pickFile("image/*"); if (f) setFile(f); } }, icon("image")),
+    // drag & drop a file onto the chat
+    host.addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); host.classList.add("drop-on"); } });
+    host.addEventListener("dragleave", (e) => { if (!host.contains(e.relatedTarget)) host.classList.remove("drop-on"); });
+    host.addEventListener("drop", (e) => { const f = e.dataTransfer?.files?.[0]; host.classList.remove("drop-on"); if (f) { e.preventDefault(); setFile(f); } });
+    return h("div", { class: "composer-bar" }, progress, prev, h("div", { class: "comp-row" },
+      h("button", { class: "icon-btn", title: filesCol ? "Attach a photo or file" : "Attach image", onclick: async () => { const f = await pickFile(filesCol ? "*/*" : "image/*"); if (f) setFile(f); } }, icon(filesCol ? "plus" : "image")),
       ta, sendBtn,
     ));
   }
