@@ -1,14 +1,14 @@
 // A single server: channel list, chat, member list, settings.
 import {
   db, collection, doc, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, writeBatch, getDocs,
-  arrayRemove, serverTimestamp,
+  arrayRemove, serverTimestamp, deleteField,
 } from "../fb.js";
-import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural, chips, founderMark } from "../ui.js";
+import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural, chips, founderMark, posTag, posColor } from "../ui.js";
 import { mountChat } from "../chat.js";
-import { getUser, openProfileCard } from "../people.js";
+import { getUser, openProfileCard, refreshAvatars } from "../people.js";
 import { joinServer } from "./servers.js";
 import { navigate } from "../state.js";
-import { SITE } from "../config.js";
+import { SITE, CRAFTS } from "../config.js";
 
 export function renderServer(view, ctx, sid, cid) {
   view.classList.add("server-view");
@@ -17,12 +17,14 @@ export function renderServer(view, ctx, sid, cid) {
   const members = h("aside", { class: "member-side" });
   view.append(side, pane, members, h("div", { class: "drawer-scrim", onclick: () => view.classList.remove("show-chans") }));
 
-  let server = null, channels = [], chatMountedFor = null;
+  let server = null, channels = [], chatMountedFor = null, chatHostEl = null, rolesKey = "";
 
   ctx.track(onSnapshot(doc(db, "servers", sid), (snap) => {
     if (!snap.exists()) { view.replaceChildren(empty("Server not found", "It may have been deleted.", h("a", { class: "btn", href: "#/servers" }, "Back to servers"))); return; }
     const prevMember = server ? isMember() : null;
     server = { id: snap.id, ...snap.data() };
+    const rk = JSON.stringify(server.roles || {});
+    if (rk !== rolesKey) { rolesKey = rk; chatHostEl?.redrawChat?.(); }
     drawSide(); drawMembers();
     if (prevMember !== null && prevMember !== isMember()) chatMountedFor = null;
     mountChannel();
@@ -43,6 +45,7 @@ export function renderServer(view, ctx, sid, cid) {
 
   const isMember = () => server?.members?.includes(ctx.uid);
   const isOwner = () => server?.ownerId === ctx.uid;
+  const roleOf = (uid) => server?.roles?.[uid] || "";
 
   function mountChannel() {
     if (!server || !cid || chatMountedFor === cid) return;
@@ -63,9 +66,9 @@ export function renderServer(view, ctx, sid, cid) {
       col: collection(db, "servers", sid, "channels", cid, "messages"),
       filesCol: collection(db, "servers", sid, "channels", cid, "files"),
       placeholder: `Message #${ch?.name || ""}`, canPost: isMember(), lockedBar, canModerate: isOwner(),
-      emptyTitle: `Welcome to #${ch?.name || ""}`,
+      emptyTitle: `Welcome to #${ch?.name || ""}`, roleOf,
     };
-    if (ch?.name !== "scheduling") { mountChat(pane, ctx, { ...chatOpts, head }); return; }
+    if (ch?.name !== "scheduling") { chatHostEl = pane; mountChat(pane, ctx, { ...chatOpts, head }); return; }
 
     // #scheduling: a Movie Magic-style stripboard, with the channel chat in a second tab
     const body = h("div", { class: "pane-body" });
@@ -78,7 +81,7 @@ export function renderServer(view, ctx, sid, cid) {
     const show = async (which) => {
       if (which === "Chat") {
         if (sbHost) sbHost.hidden = true;
-        if (!chatHost) { chatHost = h("div", { class: "pane-chat" }); body.append(chatHost); mountChat(chatHost, ctx, chatOpts); }
+        if (!chatHost) { chatHost = h("div", { class: "pane-chat" }); body.append(chatHost); chatHostEl = chatHost; mountChat(chatHost, ctx, chatOpts); }
         chatHost.hidden = false;
       } else {
         if (chatHost) chatHost.hidden = true;
@@ -109,23 +112,96 @@ export function renderServer(view, ctx, sid, cid) {
     );
   }
 
-  async function drawMembers() {
+  // owner first, then people with a position (grouped by department), then everyone else
+  async function sortedMembers() {
     const ids = server?.members || [];
     const users = (await Promise.all(ids.map((id) => getUser(id)))).filter(Boolean);
-    if (!ctx.alive()) return;
-    users.sort((a, b) => (a.id === server.ownerId ? -1 : b.id === server.ownerId ? 1 : a.name.localeCompare(b.name)));
-    members.replaceChildren(
-      h("div", { class: "chan-label" }, `Members — ${users.length}`),
-      ...users.map((u) => h("button", { class: "member", onclick: () => openProfileCard(u.id) },
-        avatar(u, 32),
-        h("div", { class: "grow" }, h("div", { class: "member-name" }, u.name, founderMark(u.id), u.id === server.ownerId ? icon("crown", "amber") : null),
-          h("div", { class: "mono dim small clamp1" }, (u.crafts || []).slice(0, 2).join(" · ") || u.program)))),
-    );
+    const rank = (u) => (u.id === server.ownerId ? 0 : roleOf(u.id) ? 1 : 2);
+    return users.sort((a, b) => rank(a) - rank(b)
+      || posColor(roleOf(a.id)).localeCompare(posColor(roleOf(b.id)))
+      || roleOf(a.id).localeCompare(roleOf(b.id))
+      || (a.name || "").localeCompare(b.name || ""));
+  }
+
+  function memberRow(u, onOpen) {
+    const role = roleOf(u.id);
+    return h("div", { class: "member", role: "button", tabindex: 0, onclick: (e) => { if (!e.target.closest(".member-edit")) onOpen(u); } },
+      avatar(u, 34),
+      h("div", { class: "grow", style: { minWidth: 0 } },
+        h("div", { class: "member-name" }, h("span", { class: "clamp1" }, u.name), founderMark(u.id), u.id === server.ownerId ? icon("crown", "amber") : null),
+        h("div", { class: "member-sub" }, role ? posTag(role)
+          : h("span", { class: "mono dim small clamp1" }, (u.crafts || []).slice(0, 2).join(" · ") || ""))),
+      isOwner() ? h("button", { class: "icon-btn sm member-edit", title: role ? "Change position" : "Give position", onclick: () => positionModal(u) }, icon("sliders")) : null);
+  }
+
+  async function drawMembers() {
+    const users = await sortedMembers();
+    if (!ctx.alive() || !server) return;
+    const crew = users.filter((u) => u.id === server.ownerId || roleOf(u.id));
+    const rest = users.filter((u) => !(u.id === server.ownerId || roleOf(u.id)));
+    const open = (u) => openProfileCard(u.id);
+    members.replaceChildren(...[
+      crew.length ? h("div", { class: "member-group" }, `Crew — ${crew.length}`) : null,
+      ...crew.map((u) => memberRow(u, open)),
+      rest.length ? h("div", { class: "member-group" }, `Members — ${rest.length}`) : null,
+      ...rest.map((u) => memberRow(u, open)),
+    ].filter(Boolean));
+    refreshAvatars?.(members);
+  }
+
+  // everyone can see who is who; the owner can set positions from here (this is the phone way in)
+  async function membersModal() {
+    const list = h("div", { class: "member-modal-list" }, h("div", { class: "dim small" }, "Loading…"));
+    const m = modal({ title: `Members — ${server.members?.length || 0}`, body: h("div", { class: "stack" },
+      ...[isOwner() ? h("p", { class: "muted small" }, "Give people positions so everyone knows who is who.") : null, list].filter(Boolean)) });
+    const draw = async () => {
+      const users = await sortedMembers();
+      list.replaceChildren(...users.map((u) => memberRow(u, (x) => { m.close(); openProfileCard(x.id); })));
+      refreshAvatars?.(list);
+    };
+    list.redraw = draw;
+    openMembersList = list;
+    draw();
+  }
+  let openMembersList = null;
+
+  function positionModal(u) {
+    const current = roleOf(u.id);
+    const input = h("input", { value: current, maxlength: 30, placeholder: "e.g. 1st AD, Lead Actor, Boom Op" });
+    const preview = h("div", { class: "pos-preview" });
+    const presets = h("div", { class: "pos-presets" });
+    const drawPresets = () => presets.replaceChildren(...CRAFTS.map((c) => h("button", {
+      type: "button", class: `pos-tag ${input.value.trim().toLowerCase() === c.toLowerCase() ? "on" : ""}`, style: { "--pos": posColor(c) },
+      onclick: () => { input.value = c; sync(); },
+    }, c)));
+    const sync = () => { preview.replaceChildren(h("span", { class: "dim small" }, "Shows as"), posTag(input.value.trim(), false) || h("span", { class: "dim small" }, "no position")); drawPresets(); };
+    input.addEventListener("input", sync);
+    sync();
+    const write = async (val) => {
+      await updateDoc(doc(db, "servers", sid), { [`roles.${u.id}`]: val ? val : deleteField() });
+      m.close(); toast(val ? `${u.name} is now ${val}` : "Position removed");
+      setTimeout(() => openMembersList?.isConnected && openMembersList.redraw(), 50);
+    };
+    const save = h("button", { class: "btn primary", onclick: async () => {
+      busy(save, true);
+      try { await write(input.value.trim().replace(/\s+/g, " ")); } catch (e) { fail(e); busy(save, false); }
+    } }, "Save");
+    const m = modal({
+      title: "Position", cls: "pos-modal",
+      body: h("div", { class: "stack" },
+        h("div", { class: "pos-who" }, avatar(u, 44), h("div", {}, h("b", {}, u.name), h("div", { class: "dim small" }, server.name))),
+        field("Position", input), presets, preview),
+      actions: [
+        current ? h("button", { class: "btn ghost", onclick: () => write("").catch(fail) }, "Remove") : h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"),
+        save],
+    });
+    setTimeout(() => input.focus(), 60);
   }
 
   function serverMenu() {
     const items = [
-      isMember() && ["users", "Invite people", inviteModal],
+      ["users", "Members", membersModal],
+      isMember() && ["link", "Invite people", inviteModal],
       isOwner() && ["sliders", "Server settings", settingsModal],
       isOwner() && ["hash", "Add channel", addChannel],
       isMember() && !isOwner() && ["door", "Leave server", leave],
@@ -173,10 +249,11 @@ export function renderServer(view, ctx, sid, cid) {
       } }, icon("trash")))));
     const memberList = h("div", { class: "set-list" });
     Promise.all((server.members || []).map(getUser)).then((us) => memberList.replaceChildren(...us.filter(Boolean).map((u) =>
-      h("div", { class: "set-row" }, avatar(u, 26), h("span", { class: "grow" }, u.name),
+      h("div", { class: "set-row" }, avatar(u, 26), h("span", { class: "grow" }, u.name), posTag(roleOf(u.id)),
+        h("button", { class: "btn ghost sm", onclick: () => { m.close(); positionModal(u); } }, roleOf(u.id) ? "Change" : "Position"),
         u.id !== server.ownerId ? h("button", { class: "btn ghost sm", onclick: async (e) => {
           if (!(await confirmBox(`Remove ${u.name} from the server?`, "Remove"))) return;
-          await updateDoc(doc(db, "servers", sid), { members: arrayRemove(u.id) }).catch(fail);
+          await updateDoc(doc(db, "servers", sid), { members: arrayRemove(u.id), [`roles.${u.id}`]: deleteField() }).catch(fail);
           e.target.closest(".set-row")?.remove();
         } }, "Remove") : h("span", { class: "dim small" }, "Owner")))));
     const save = h("button", { class: "btn primary", onclick: async () => {
