@@ -359,3 +359,24 @@ export function founderMark(uid, label = false) {
   if (!uid || !FOUNDERS.includes(uid)) return null;
   return h("span", { class: `founder-pill ${label ? "" : "sm"}`, title: `Creator of ${SITE.name}` }, "Holy Father");
 }
+
+// ── Server positions (Director, DP, Gaffer…) — colored by department ──
+const DEPTS = [
+  ["#ff453a", /direct|\bad\b|1st ad|2nd ad|assistant director|script sup|showrunner/],
+  ["#ff9f0a", /produc|\bpa\b|\bupm\b|line prod|coordinator|location/],
+  ["#0a84ff", /\bdp\b|cinematograph|camera|\bac\b|1st ac|2nd ac|focus|\bdit\b|photograph|steadicam|drone/],
+  ["#ffd60a", /gaffer|grip|electric|best boy|lighting|\bkey grip/],
+  ["#64d2ff", /sound|boom|mixer|audio|composer|music/],
+  ["#bf5af2", /design|\bart\b|costume|wardrobe|makeup|hair|\bmua\b|props|set dec/],
+  ["#30d158", /edit|color|vfx|post|\bcg|anim|motion/],
+  ["#ff375f", /actor|actress|cast|lead|supporting|extra|stunt|talent/],
+  ["#5e5ce6", /writ|screenwrit/],
+];
+export function posColor(role = "") {
+  const r = role.toLowerCase();
+  for (const [c, re] of DEPTS) if (re.test(r)) return c;
+  return "#8e8e93";
+}
+export function posTag(role, sm = true) {
+  return role ? h("span", { class: `pos-tag ${sm ? "sm" : ""}`, style: { "--pos": posColor(role) } }, role) : null;
+}
