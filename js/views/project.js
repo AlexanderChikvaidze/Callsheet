@@ -3,7 +3,7 @@ import {
   db, collection, doc, query, orderBy, onSnapshot, setDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, getDoc,
 } from "../fb.js";
 import { h, icon, avatar, modal, field, select, busy, fail, toast, confirmBox, empty, errorBox, ago, authorOf, linkify, safeUrl, plural } from "../ui.js";
-import { openProfileCard, notify, metaLine } from "../people.js";
+import { openProfileCard, notify, metaLine, refreshAvatars } from "../people.js";
 import { openDM } from "./dms.js";
 import { projectModal } from "./board.js";
 import { navigate } from "../state.js";
@@ -34,6 +34,7 @@ export function renderProject(view, ctx, pid) {
 
   function draw() {
     if (!p) return;
+    setTimeout(() => refreshAvatars(view));
     const owner = p.ownerId === ctx.uid;
     const openRoles = (p.roles || []).filter((r) => !r.filled);
     view.replaceChildren(
