@@ -3,7 +3,8 @@ import {
   db, collection, doc, query, orderBy, limit, onSnapshot, addDoc, deleteDoc, updateDoc,
   serverTimestamp, arrayUnion, arrayRemove, increment, writeBatch, uploadFile,
 } from "../fb.js";
-import { h, icon, avatar, linkify, ago, compressImage, pickFile, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton } from "../ui.js";
+import { h, icon, avatar, linkify, ago, compressImage, pickFile, pickFiles, compressToBudget, toast, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton } from "../ui.js";
+import { USE_STORAGE } from "../config.js";
 import { openProfileCard, notify, metaLine, isBlocked, refreshAvatars } from "../people.js";
 import { state } from "../state.js";
 
@@ -37,40 +38,94 @@ export function renderFeed(view, ctx) {
   ctx.track(() => cards.forEach((c) => c.destroy()));
 }
 
+const MAX_PHOTOS = 10;
 function composer(ctx) {
-  let file = null;
+  let files = [];
   const me = ctx.me;
   const ta = h("textarea", { rows: 2, maxlength: 2200, placeholder: "Share something…" });
-  const preview = h("div", { class: "post-preview", hidden: true });
+  const preview = h("div", { class: "post-thumbs", hidden: true });
   const post = h("button", { class: "btn primary sm post-btn", onclick: submit }, "Post");
-  const refresh = () => el.classList.toggle("ready", !!(ta.value.trim() || file));
+  const refresh = () => el.classList.toggle("ready", !!(ta.value.trim() || files.length));
   ta.addEventListener("input", refresh);
-  const setFile = (f) => {
-    file = f; preview.hidden = !f; setTimeout(refresh);
-    preview.replaceChildren(...(f ? [h("img", { src: URL.createObjectURL(f) }), h("button", { class: "icon-btn sm", onclick: () => setFile(null) }, icon("x"))] : []));
+  const draw = () => {
+    preview.hidden = !files.length;
+    preview.replaceChildren(...files.map((f, i) => h("div", { class: "thumb" },
+      h("img", { src: f.url, alt: "" }),
+      i === 0 && files.length > 1 ? h("span", { class: "thumb-first" }, "Cover") : null,
+      h("button", { class: "icon-btn sm", title: "Remove", onclick: () => { URL.revokeObjectURL(f.url); files.splice(i, 1); draw(); } }, icon("x")))),
+      files.length && files.length < MAX_PHOTOS ? h("button", { class: "thumb add", title: "Add more", onclick: addPhotos }, icon("plus")) : null);
+    setTimeout(refresh);
   };
+  const addFiles = (list) => {
+    const imgs = [...list].filter((f) => f.type.startsWith("image/"));
+    if (files.length + imgs.length > MAX_PHOTOS) toast(`Up to ${MAX_PHOTOS} photos per post`, "err");
+    imgs.slice(0, MAX_PHOTOS - files.length).forEach((file) => files.push({ file, url: URL.createObjectURL(file) }));
+    draw();
+  };
+  async function addPhotos() { addFiles(await pickFiles("image/*")); }
+  ta.addEventListener("paste", (e) => { if (e.clipboardData?.files?.length) { e.preventDefault(); addFiles(e.clipboardData.files); } });
+
   async function submit() {
     const text = ta.value.trim();
-    if (!text && !file) return;
-    busy(post, true, "Posting…");
+    if (!text && !files.length) return;
+    busy(post, true, files.length > 1 ? "Uploading photos…" : "Posting…");
     try {
-      let image = null;
-      if (file) {
-        const c = await compressImage(file, 1800, 0.86);
-        image = { url: await uploadFile(`posts/${me.id}/${Date.now()}.jpg`, c.blob), w: c.w, h: c.h };
+      const images = [];
+      // Without Storage, all photos live inside the post (max ~1 MB), so each gets a share of that.
+      const budget = Math.floor(880000 / Math.max(1, files.length));
+      for (const [i, f] of files.entries()) {
+        post.textContent = files.length > 1 ? `Uploading ${i + 1}/${files.length}…` : "Posting…";
+        const c = USE_STORAGE ? await compressImage(f.file, 1800, 0.86) : await compressToBudget(f.file, budget, 1600);
+        images.push({ url: await uploadFile(`posts/${me.id}/${Date.now()}-${i}.jpg`, c.blob), w: c.w, h: c.h });
       }
-      await addDoc(collection(db, "posts"), { authorId: me.id, author: authorOf(me), text, image, likedBy: [], commentCount: 0, createdAt: serverTimestamp() });
-      ta.value = ""; setFile(null);
+      await addDoc(collection(db, "posts"), {
+        authorId: me.id, author: authorOf(me), text,
+        image: null, images,             // "image" kept for older posts; new posts use "images"
+        likedBy: [], commentCount: 0, createdAt: serverTimestamp(),
+      });
+      ta.value = ""; files.forEach((f) => URL.revokeObjectURL(f.url)); files = []; draw();
     } catch (e) { fail(e); }
     busy(post, false);
   }
-  const el = h("div", { class: "composer" },
+  // drag photos onto the composer
+  const el = h("div", { class: "composer",
+    ondragover: (e) => { e.preventDefault(); el.classList.add("drop-on"); },
+    ondragleave: () => el.classList.remove("drop-on"),
+    ondrop: (e) => { e.preventDefault(); el.classList.remove("drop-on"); addFiles(e.dataTransfer.files); } },
     avatar(me, 36),
     h("div", { class: "grow" }, ta, preview,
       h("div", { class: "comp-actions" },
-        h("button", { class: "icon-btn", title: "Add photo", onclick: async () => { const f = await pickFile("image/*"); if (f) setFile(f); } }, icon("image")),
+        h("button", { class: "icon-btn", title: "Add photos", onclick: addPhotos }, icon("image")),
         post)));
   return el;
+}
+
+/** Instagram-style swipeable photo carousel. */
+function carousel(imgs, onDouble) {
+  const first = imgs[0];
+  const ratio = Math.min(1.91, Math.max(0.8, (first.w || 4) / (first.h || 5)));
+  const track = h("div", { class: "car-track" }, imgs.map((im) => h("div", { class: "car-slide" }, h("img", { src: im.url, alt: "", loading: "lazy", draggable: "false" }))));
+  const fig = h("figure", { class: "post-media car", style: { aspectRatio: String(ratio) }, ondblclick: (e) => onDouble(e.currentTarget) }, track);
+  if (imgs.length === 1) {
+    fig.style.aspectRatio = ""; fig.classList.remove("car");
+    track.replaceWith(h("img", { src: first.url, width: first.w, height: first.h, loading: "lazy", alt: "" }));
+    return fig;
+  }
+  const counter = h("span", { class: "car-count" }, `1/${imgs.length}`);
+  const dots = h("div", { class: "car-dots" }, imgs.map((_, i) => h("i", { class: i ? "" : "on" })));
+  const go = (d) => track.scrollBy({ left: d * track.clientWidth, behavior: "smooth" });
+  const prev = h("button", { class: "car-nav prev", title: "Previous", onclick: (e) => { e.stopPropagation(); go(-1); } }, icon("back"));
+  const next = h("button", { class: "car-nav next", title: "Next", onclick: (e) => { e.stopPropagation(); go(1); } }, icon("back"));
+  const update = () => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    counter.textContent = `${i + 1}/${imgs.length}`;
+    [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i));
+    prev.hidden = i === 0; next.hidden = i === imgs.length - 1;
+  };
+  track.addEventListener("scroll", () => requestAnimationFrame(update), { passive: true });
+  fig.append(counter, prev, next);
+  update();
+  return h("div", { class: "car-wrap" }, fig, dots);
 }
 
 function postCard(p, ctx) {
@@ -90,11 +145,9 @@ function postCard(p, ctx) {
       if (await confirmBox("Delete this post?")) deleteDoc(doc(db, "posts", p.id)).catch(fail);
     } }, icon("trash")) : null,
   );
-  const media = p.image
-    ? h("figure", { class: "post-media", ondblclick: (e) => { burst(e.currentTarget); if (!isLiked()) toggleLike(); } },
-        h("img", { src: p.image.url, width: p.image.w, height: p.image.h, loading: "lazy", alt: "" }))
-    : null;
-  const text = p.text ? h("div", { class: `post-text ${!p.image && p.text.length < 140 ? "big" : ""}` }, linkify(p.text)) : null;
+  const photos = p.images?.length ? p.images : p.image ? [p.image] : [];
+  const media = photos.length ? carousel(photos, (fig) => { burst(fig); if (!isLiked()) toggleLike(); }) : null;
+  const text = p.text ? h("div", { class: `post-text ${!photos.length && p.text.length < 140 ? "big" : ""}` }, linkify(p.text)) : null;
   const el = h("article", { class: "post" }, head, media, text,
     h("footer", { class: "post-actions" }, likeBtn, cmtBtn), comments);
 
