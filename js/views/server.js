@@ -1,7 +1,7 @@
 // A single server: channel list, chat, member list, settings.
 import {
   db, collection, doc, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, writeBatch, getDocs,
-  arrayRemove, serverTimestamp, deleteField,
+  arrayRemove, serverTimestamp, deleteField, getDoc,
 } from "../fb.js";
 import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural, chips, founderMark, posTag, posColor } from "../ui.js";
 import { mountChat } from "../chat.js";
@@ -72,19 +72,26 @@ export function renderServer(view, ctx, sid, cid) {
 
     // #scheduling: a Movie Magic-style stripboard, with the channel chat in a second tab
     const body = h("div", { class: "pane-body" });
-    const tabs = chips(["Schedule", "Chat"], ["Schedule"], { single: true, segmented: true });
+    const tabs = chips(["Schedule", "Call sheets", "Chat"], ["Schedule"], { single: true, segmented: true });
     tabs.el.classList.add("pane-tabs");
     head.insertBefore(tabs.el, head.querySelector(".grow"));
     pane.classList.remove("chat");
     pane.replaceChildren(head, body);
-    let chatHost = null, sbHost = null;
+    let chatHost = null, sbHost = null, csHost = null;
     const show = async (which) => {
+      [chatHost, sbHost, csHost].forEach((x) => { if (x) x.hidden = true; });
       if (which === "Chat") {
-        if (sbHost) sbHost.hidden = true;
         if (!chatHost) { chatHost = h("div", { class: "pane-chat" }); body.append(chatHost); chatHostEl = chatHost; mountChat(chatHost, ctx, chatOpts); }
         chatHost.hidden = false;
+      } else if (which === "Call sheets") {
+        if (!csHost) {
+          csHost = h("div", { class: "pane-cs" }); body.append(csHost);
+          let editors = [];
+          try { editors = (await getDoc(doc(db, "servers", sid, "schedule", "main"))).data()?.editors || []; } catch {}
+          (await import("./tool-callsheet.js")).mountServerCallsheets(csHost, ctx, { sid, canSend: () => isOwner() || editors.includes(ctx.uid) });
+        }
+        csHost.hidden = false;
       } else {
-        if (chatHost) chatHost.hidden = true;
         if (!sbHost) { sbHost = h("div", { class: "pane-sb" }); body.append(sbHost); (await import("./schedule.js")).mountSchedule(sbHost, ctx, { sid, server: () => server }); }
         sbHost.hidden = false;
       }
