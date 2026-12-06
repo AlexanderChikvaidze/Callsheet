@@ -4,13 +4,16 @@ import {
   serverTimestamp, arrayUnion, arrayRemove, increment, writeBatch, uploadFile,
 } from "../fb.js";
 import { h, icon, avatar, linkify, ago, compressImage, pickFile, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton } from "../ui.js";
-import { openProfileCard, notify, metaLine } from "../people.js";
+import { openProfileCard, notify, metaLine, isBlocked } from "../people.js";
+import { state } from "../state.js";
 
 export function renderFeed(view, ctx) {
   view.classList.add("feed-view");
   const list = h("div", { class: "posts" }, skeleton("post", 2));
   view.append(
-    h("header", { class: "view-head" }, h("div", {}, h("h1", {}, "Feed"))),
+    h("header", { class: "view-head" }, h("div", { class: "row between" }, h("h1", {}, "Feed"),
+      h("button", { class: "icon-btn only-mobile feed-bell", title: "Notifications", onclick: async () => (await import("../app.js")).openNotifications() },
+        icon("bell"), h("span", { class: "badge nb", hidden: !(state.notifs || []).some((n) => !n.read) }, (state.notifs || []).filter((n) => !n.read).length)))),
     h("div", { class: "feed-grid" }, h("div", { class: "feed-col" }, composer(ctx), list)),
   );
 
@@ -19,7 +22,7 @@ export function renderFeed(view, ctx) {
     if (snap.empty) { list.replaceChildren(empty("No posts yet", "Share a still, a behind-the-scenes shot, or what you're working on.")); cards.clear(); return; }
     if (!cards.size) list.replaceChildren();
     const seen = new Set();
-    snap.docs.forEach((d, i) => {
+    snap.docs.filter((d) => !isBlocked(d.data().authorId)).forEach((d, i) => {
       const p = { id: d.id, ...d.data({ serverTimestamps: "estimate" }) };
       seen.add(p.id);
       let c = cards.get(p.id);
