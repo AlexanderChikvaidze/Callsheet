@@ -3,7 +3,7 @@ import {
   db, collection, doc, query, orderBy, limit, onSnapshot, addDoc, deleteDoc, updateDoc,
   serverTimestamp, arrayUnion, arrayRemove, increment, writeBatch, uploadFile,
 } from "../fb.js";
-import { h, icon, avatar, linkify, ago, compressImage, pickFile, pickFiles, compressToBudget, toast, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton } from "../ui.js";
+import { h, icon, avatar, linkify, ago, compressImage, pickFile, pickFiles, compressToBudget, toast, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton, founderMark } from "../ui.js";
 import { USE_STORAGE } from "../config.js";
 import { openProfileCard, notify, metaLine, isBlocked, refreshAvatars } from "../people.js";
 import { state } from "../state.js";
@@ -139,7 +139,7 @@ function postCard(p, ctx) {
   const head = h("header", { class: "post-head" },
     h("button", { class: "plain", onclick: () => openProfileCard(p.authorId) }, avatar({ ...p.author, id: p.authorId }, 40)),
     h("div", { class: "grow" },
-      h("a", { class: "post-name", href: `#/u/${p.author?.handle}` }, p.author?.name)),
+      h("a", { class: "post-name", href: `#/u/${p.author?.handle}` }, p.author?.name, founderMark(p.authorId))),
     h("span", { class: "mono dim small" }, ago(p.createdAt)),
     p.authorId === uid ? h("button", { class: "icon-btn sm", title: "Delete post", onclick: async () => {
       if (await confirmBox("Delete this post?")) deleteDoc(doc(db, "posts", p.id)).catch(fail);
@@ -200,7 +200,7 @@ function postCard(p, ctx) {
         const canDel = c.authorId === uid || p.authorId === uid;
         return h("div", { class: "cmt" },
           h("button", { class: "plain", onclick: () => openProfileCard(c.authorId) }, avatar({ ...c.author, id: c.authorId }, 28)),
-          h("div", { class: "grow" }, h("b", {}, c.author?.name), " ", linkify(c.text), h("span", { class: "mono dim small" }, "  " + ago(c.createdAt))),
+          h("div", { class: "grow" }, h("b", {}, c.author?.name, founderMark(c.authorId)), " ", linkify(c.text), h("span", { class: "mono dim small" }, "  " + ago(c.createdAt))),
           canDel ? h("button", { class: "icon-btn sm", onclick: async () => {
             const b = writeBatch(db);
             b.delete(doc(db, "posts", p.id, "comments", c.id));
