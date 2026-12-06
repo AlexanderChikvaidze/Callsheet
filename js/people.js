@@ -125,7 +125,9 @@ export function editProfileModal(me) {
   const m = modal({
     title: "Edit profile", cls: "wide",
     body: h("div", {}, form.el,
-      h("button", { class: "linkish danger-t delete-acc", onclick: () => { m.close(); deleteAccountModal(me); } }, "Delete account")),
+      h("div", { class: "row between profile-extras" },
+        h("button", { class: "linkish", onclick: async () => { m.close(); (await import("./tour.js")).startTour({ replay: true }); } }, "Show tour again"),
+        h("button", { class: "linkish danger-t delete-acc", onclick: () => { m.close(); deleteAccountModal(me); } }, "Delete account"))),
     actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save],
   });
 }
