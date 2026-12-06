@@ -20,7 +20,7 @@ export const USE_STORAGE = false;
 
 // Founder badge — your Firebase user ID (Firebase console → Authentication → Users → "User UID").
 // Only accounts listed here get the badge, and nobody can add themselves from the site.
-export const FOUNDERS = ["PASTE_YOUR_USER_UID"];
+export const FOUNDERS = ["FcSsT0OuP5bYyudX2FEqbl2Ex502"];
 
 export const SITE = {
   name: "Project",
