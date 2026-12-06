@@ -22,7 +22,7 @@ export const {
 
 export const {
   collection, collectionGroup, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
-  onSnapshot, query, where, orderBy, limit, limitToLast, serverTimestamp, arrayUnion, arrayRemove,
+  onSnapshot, query, where, orderBy, limit, limitToLast, startAfter, serverTimestamp, arrayUnion, arrayRemove,
   increment, runTransaction, writeBatch, deleteField,
 } = F;
 
