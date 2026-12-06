@@ -1265,3 +1265,25 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
 .ios-share { display: inline-flex; vertical-align: -4px; color: var(--accent-text); }
 /* when opened as an installed app, respect the iPhone notch */
 @media (display-mode: standalone) { .stage { padding-top: env(safe-area-inset-top); } }
+
+/* ── Server positions ─────────────────────────────────── */
+.pos-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  font: 600 12px/1.1 var(--sans); color: var(--pos); background: color-mix(in srgb, var(--pos) 16%, transparent); }
+.pos-tag.sm { padding: 2px 7px; font-size: 11px; }
+.msg-head .pos-tag { align-self: center; }
+.member .pos-tag { margin-top: 3px; }
+.member-group { padding: 14px 16px 4px; font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dimmer); }
+.member-group:first-of-type { padding-top: 8px; }
+.member-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.member-edit { opacity: 0; transition: opacity .2s ease; }
+.member:hover .member-edit, .member:focus-within .member-edit { opacity: 1; }
+@media (hover: none) { .member-edit { opacity: .7; } }
+
+.pos-modal .pos-who { display: flex; align-items: center; gap: 12px; }
+.pos-modal .pos-who b { font-size: 16px; }
+.pos-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.pos-presets .pos-tag { border: 0; cursor: pointer; padding: 7px 12px; font-size: 13px; transition: transform .15s ease, box-shadow .2s ease; }
+.pos-presets .pos-tag:active { transform: scale(.95); }
+.pos-presets .pos-tag.on { box-shadow: 0 0 0 2px var(--pos); }
+.pos-preview { min-height: 26px; display: flex; align-items: center; gap: 8px; }
+.set-row .pos-tag { margin-right: 4px; }
