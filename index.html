@@ -13,7 +13,8 @@
 <body>
   <style>
     /* Loading screen: a slate gets tossed, spins, is caught, and claps */
-    #app .boot { height: 100vh; height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 22px; background: #000; }
+    #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 22px; background: #000; transition: opacity .45s ease, transform .55s cubic-bezier(.32,.72,0,1); }
+    #boot.done { opacity: 0; transform: scale(1.06); pointer-events: none; }
     .slate { width: 112px; height: auto; overflow: visible; transform-origin: 50% 62%; animation: slate-toss 2s infinite; }
     .slate-arm { transform-box: fill-box; transform-origin: 0% 100%; animation: slate-arm 2s infinite; }
     .slate-fx { transform-box: fill-box; transform-origin: 0% 50%; opacity: 0; animation: slate-fx 2s infinite; }
@@ -39,7 +40,7 @@
     @keyframes boot-name { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .slate, .slate-arm, .slate-fx, .slate-shadow, .boot-name { animation: none; } }
   </style>
-  <div id="app"><div class="boot">
+  <div id="boot">
     <svg class="slate" viewBox="0 0 120 106" aria-label="Loading">
       <defs>
         <pattern id="slate-stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
@@ -58,7 +59,55 @@
     </svg>
     <div class="slate-shadow"></div>
     <div class="boot-name">Project</div>
-  </div></div>
+  </div>
+  <div id="app"></div>
+  <script>
+    // The slate stays up until the app has rendered AND the current toss finishes (always at least one full toss).
+    (function () {
+      var CYCLE = 2000, CLAP_AT = 1380;          // matches the CSS animation: 2 s loop, clap at 69%
+      var t0 = performance.now(), boot = document.getElementById("boot"), app = document.getElementById("app");
+      var ready = false, finished = false, timers = [];
+
+      // Clap sound: a short synthesized wooden "clack". Browsers only allow sound after the person has
+      // interacted with the site before, so on many first visits it stays silent (nothing we can do about that).
+      var ctx = null;
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+      function clap() {
+        if (!ctx || finished) return;
+        if (ctx.state === "suspended") { ctx.resume().catch(function () {}); if (ctx.state === "suspended") return; }
+        var now = ctx.currentTime, len = Math.floor(ctx.sampleRate * 0.12);
+        var buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        var noise = ctx.createBufferSource(); noise.buffer = buf;
+        var band = ctx.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 2300; band.Q.value = 0.9;
+        var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.45, now + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        noise.connect(band); band.connect(g); g.connect(ctx.destination); noise.start(now); noise.stop(now + 0.12);
+        var knock = ctx.createOscillator(); knock.type = "triangle"; knock.frequency.setValueAtTime(520, now); knock.frequency.exponentialRampToValueAtTime(180, now + 0.05);
+        var kg = ctx.createGain(); kg.gain.setValueAtTime(0.25, now); kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        knock.connect(kg); kg.connect(ctx.destination); knock.start(now); knock.stop(now + 0.07);
+      }
+      // schedule a clap on every toss while the slate is showing
+      (function scheduleClap(n) {
+        var at = t0 + n * CYCLE + CLAP_AT - performance.now();
+        timers.push(setTimeout(function () { clap(); if (!finished) scheduleClap(n + 1); }, Math.max(0, at)));
+      })(0);
+
+      function finish() {
+        if (finished) return; finished = true;
+        timers.forEach(clearTimeout);
+        boot.classList.add("done");
+        setTimeout(function () { boot.remove(); if (ctx) ctx.close().catch(function () {}); }, 600);
+      }
+      function whenReady() {
+        if (ready) return; ready = true;
+        var elapsed = performance.now() - t0;
+        var end = Math.max(1, Math.ceil(elapsed / CYCLE)) * CYCLE;   // end of the current toss (at least one)
+        setTimeout(finish, end - elapsed);
+      }
+      new MutationObserver(function () { if (app.childNodes.length) whenReady(); }).observe(app, { childList: true });
+      setTimeout(finish, 20000);   // safety: never stay stuck on the loading screen
+    })();
+  </script>
   <script>
     // Opened by double-clicking? Modules can't load from file://, so explain instead of hanging.
     if (location.protocol === "file:") {
