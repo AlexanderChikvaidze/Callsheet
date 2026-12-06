@@ -23,7 +23,7 @@ const stripClass = (s) => {
   const ext = s.ie !== "INT", night = s.dn === "NIGHT";
   return `s-${ext ? "ext" : "int"}-${night ? "night" : "day"}`;
 };
-function dayDate(start, n, skipWeekends) {
+export function dayDate(start, n, skipWeekends) {
   if (!start) return null;
   const d = new Date(start + "T12:00:00");
   if (isNaN(d)) return null;
