@@ -1185,3 +1185,35 @@ select { background-color: var(--panel); background-image: linear-gradient(45deg
 .comp-preview.is-file .icon-btn { top: 50%; transform: translateY(-50%); background: transparent; color: var(--dim); }
 .comp-progress { font-size: 12.5px; color: var(--dim); padding: 0 6px 6px; }
 .chat.drop-on .msgs-scroll, .pane-chat.drop-on .msgs-scroll { outline: 2px dashed var(--accent); outline-offset: -10px; border-radius: 14px; }
+
+/* ── Multi-photo posts ─────────────────────────────────── */
+.post-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0 10px; scrollbar-width: none; }
+.post-thumbs::-webkit-scrollbar { display: none; }
+.thumb { position: relative; flex: none; width: 84px; height: 84px; border-radius: 10px; overflow: hidden; background: var(--panel2); animation: itemIn .35s var(--spring) both; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .icon-btn { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; background: rgba(0, 0, 0, .65); color: #fff; border-radius: 50%; }
+.thumb .icon-btn .ic { width: 14px; height: 14px; }
+.thumb-first { position: absolute; left: 5px; bottom: 5px; font-size: 10.5px; font-weight: 600; background: rgba(0, 0, 0, .65); color: #fff; padding: 1px 6px; border-radius: 6px; }
+.thumb.add { display: grid; place-items: center; border: 1.5px dashed var(--line2); background: transparent; color: var(--dim); cursor: pointer; }
+.thumb.add:hover { color: var(--text); border-color: var(--dim); }
+.composer.drop-on { box-shadow: 0 0 0 2px var(--accent); }
+
+.car-wrap { position: relative; }
+.post-media.car { position: relative; overflow: hidden; }
+.car-track { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.car-track::-webkit-scrollbar { display: none; }
+.car-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.car-slide img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.car-count { position: absolute; top: 12px; right: 12px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .55); padding: 3px 9px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.car-nav { position: absolute; top: 50%; width: 32px; height: 32px; margin-top: -16px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #000; opacity: 0; transition: opacity .2s ease, transform .2s var(--spring); }
+.car-nav .ic { width: 16px; height: 16px; }
+.car-nav.prev { left: 10px; } .car-nav.next { right: 10px; } .car-nav.next .ic { transform: rotate(180deg); }
+.post-media.car:hover .car-nav { opacity: 1; }
+.car-nav:active { transform: scale(.9); }
+.car-dots { display: flex; justify-content: center; gap: 5px; padding: 10px 0 0; }
+.car-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line2); transition: background-color .25s ease, transform .3s var(--spring); }
+.car-dots i.on { background: var(--accent); transform: scale(1.15); }
+.car-wrap + .post-text, .car-wrap + .post-actions { margin-top: -4px; }
+.cs-multi { position: absolute; top: 7px; right: 7px; z-index: 1; color: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
+.cs-multi .ic { width: 18px; height: 18px; }
+@media (hover: none) { .car-nav { display: none; } }
