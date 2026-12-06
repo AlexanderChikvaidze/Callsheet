@@ -196,7 +196,8 @@ async function route() {
     await new Promise((r) => setTimeout(r, 140)); // let cached data paint before the transition finishes
   };
   // Smooth page morph where the browser supports it (Chrome, Edge, Safari 18+)
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  // (skipped while the loading slate is up: page transitions are drawn above everything, which made the menu flash over it)
+  if (document.startViewTransition && !document.getElementById("boot") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     document.documentElement.classList.add("vt");
     document.startViewTransition(swap);
   } else swap();
