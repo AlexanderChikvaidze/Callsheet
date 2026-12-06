@@ -72,6 +72,25 @@
       // interacted with the site before, so on many first visits it stays silent (nothing we can do about that).
       var ctx = null;
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+      // Echo: repeats that fade out and get darker, plus a short room reverb
+      var bus = null;
+      function echoBus() {
+        if (bus) return bus;
+        bus = ctx.createGain();
+        var delay = ctx.createDelay(1.0); delay.delayTime.value = 0.22;
+        var feedback = ctx.createGain(); feedback.gain.value = 0.5;
+        var tone = ctx.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 2600;
+        var wet = ctx.createGain(); wet.gain.value = 0.8;
+        bus.connect(delay); delay.connect(tone); tone.connect(feedback); feedback.connect(delay); tone.connect(wet);
+        // short reverb tail (generated impulse response, no audio file needed)
+        var rev = ctx.createConvolver(), irLen = Math.floor(ctx.sampleRate * 1.4), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+        for (var c = 0; c < 2; c++) { var ch = ir.getChannelData(c); for (var j = 0; j < irLen; j++) ch[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / irLen, 2.6); }
+        rev.buffer = ir;
+        var revGain = ctx.createGain(); revGain.gain.value = 0.35;
+        bus.connect(rev); wet.connect(rev); rev.connect(revGain);
+        wet.connect(ctx.destination); revGain.connect(ctx.destination);
+        return bus;
+      }
       function clap() {
         if (!ctx || finished) return;
         if (ctx.state === "suspended") { ctx.resume().catch(function () {}); if (ctx.state === "suspended") return; }
@@ -81,10 +100,10 @@
         var noise = ctx.createBufferSource(); noise.buffer = buf;
         var band = ctx.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 2300; band.Q.value = 0.9;
         var g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.45, now + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-        noise.connect(band); band.connect(g); g.connect(ctx.destination); noise.start(now); noise.stop(now + 0.12);
+        noise.connect(band); band.connect(g); g.connect(ctx.destination); g.connect(echoBus()); noise.start(now); noise.stop(now + 0.12);
         var knock = ctx.createOscillator(); knock.type = "triangle"; knock.frequency.setValueAtTime(520, now); knock.frequency.exponentialRampToValueAtTime(180, now + 0.05);
         var kg = ctx.createGain(); kg.gain.setValueAtTime(0.25, now); kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
-        knock.connect(kg); kg.connect(ctx.destination); knock.start(now); knock.stop(now + 0.07);
+        knock.connect(kg); kg.connect(ctx.destination); kg.connect(echoBus()); knock.start(now); knock.stop(now + 0.07);
       }
       // schedule a clap on every toss while the slate is showing
       (function scheduleClap(n) {
@@ -96,7 +115,8 @@
         if (finished) return; finished = true;
         timers.forEach(clearTimeout);
         boot.classList.add("done");
-        setTimeout(function () { boot.remove(); if (ctx) ctx.close().catch(function () {}); }, 600);
+        setTimeout(function () { boot.remove(); }, 600);
+        setTimeout(function () { if (ctx) ctx.close().catch(function () {}); }, 2500); // let the echo ring out
       }
       function whenReady() {
         if (ready) return; ready = true;
