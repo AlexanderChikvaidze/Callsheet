@@ -79,12 +79,13 @@ export function renderDMs(view, ctx, id) {
       h("button", { class: "plain row gap-s dm-who", onclick: () => openProfileCard(o.id) }, avatar(o, 32), h("div", { class: "left" }, h("h2", {}, o.name), h("div", { class: "dim small" }, `@${o.handle || ""}`))));
     mountChat(pane, ctx, {
       col: collection(db, "dms", id, "messages"),
+      filesCol: collection(db, "dms", id, "files"),
       head, placeholder: "Message…", bubbles: true,
       seenAt: () => (state.dms || []).find((x) => x.id === id)?.read?.[o.id],
       emptyEl: h("div", { class: "dm-hello" }, avatar(o, 88), h("h3", {}, o.name), h("div", { class: "dim" }, `@${o.handle || ""}`),
         h("a", { class: "btn sm", href: `#/u/${o.handle}` }, "View profile")),
       onSent: (m) => updateDoc(ref, {
-        lastMessage: (m.text || "Sent a photo").slice(0, 120), lastSender: ctx.uid,
+        lastMessage: (m.text || (m.file ? `Sent ${m.file.name}` : "Sent a photo")).slice(0, 120), lastSender: ctx.uid,
         updatedAt: serverTimestamp(), [`read.${ctx.uid}`]: serverTimestamp(),
       }).catch(fail),
     });
