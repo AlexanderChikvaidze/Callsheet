@@ -3,7 +3,7 @@ import {
   db, collection, doc, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, writeBatch, getDocs,
   arrayRemove, serverTimestamp,
 } from "../fb.js";
-import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural } from "../ui.js";
+import { h, icon, avatar, modal, field, busy, fail, toast, confirmBox, empty, colorFor, initials, rid, plural, chips } from "../ui.js";
 import { mountChat } from "../chat.js";
 import { getUser, openProfileCard } from "../people.js";
 import { joinServer } from "./servers.js";
@@ -46,8 +46,9 @@ export function renderServer(view, ctx, sid, cid) {
 
   function mountChannel() {
     if (!server || !cid || chatMountedFor === cid) return;
-    chatMountedFor = cid;
     const ch = channels.find((c) => c.id === cid);
+    if (!ch) return; // wait until the channel list has loaded
+    chatMountedFor = cid;
     const head = h("header", { class: "chat-head" },
       h("button", { class: "icon-btn only-mobile", onclick: () => view.classList.toggle("show-chans") }, icon("menu")),
       icon("hash", "dim"), h("h2", {}, ch?.name || ""),
@@ -58,11 +59,34 @@ export function renderServer(view, ctx, sid, cid) {
     const lockedBar = h("div", { class: "locked-bar" },
       h("span", {}, "You're reading along. Join to post."),
       h("button", { class: "btn primary sm", onclick: () => joinServer(sid).catch(fail) }, "Join server"));
-    mountChat(pane, ctx, {
+    const chatOpts = {
       col: collection(db, "servers", sid, "channels", cid, "messages"),
-      head, placeholder: `Message #${ch?.name || ""}`, canPost: isMember(), lockedBar, canModerate: isOwner(),
+      placeholder: `Message #${ch?.name || ""}`, canPost: isMember(), lockedBar, canModerate: isOwner(),
       emptyTitle: `Welcome to #${ch?.name || ""}`,
-    });
+    };
+    if (ch?.name !== "scheduling") { mountChat(pane, ctx, { ...chatOpts, head }); return; }
+
+    // #scheduling: a Movie Magic-style stripboard, with the channel chat in a second tab
+    const body = h("div", { class: "pane-body" });
+    const tabs = chips(["Stripboard", "Chat"], ["Stripboard"], { single: true, segmented: true });
+    tabs.el.classList.add("pane-tabs");
+    head.insertBefore(tabs.el, head.querySelector(".grow"));
+    pane.classList.remove("chat");
+    pane.replaceChildren(head, body);
+    let chatHost = null, sbHost = null;
+    const show = async (which) => {
+      if (which === "Chat") {
+        if (sbHost) sbHost.hidden = true;
+        if (!chatHost) { chatHost = h("div", { class: "pane-chat" }); body.append(chatHost); mountChat(chatHost, ctx, chatOpts); }
+        chatHost.hidden = false;
+      } else {
+        if (chatHost) chatHost.hidden = true;
+        if (!sbHost) { sbHost = h("div", { class: "pane-sb" }); body.append(sbHost); (await import("./schedule.js")).mountSchedule(sbHost, ctx, { sid, canEdit: isMember() }); }
+        sbHost.hidden = false;
+      }
+    };
+    tabs.el.addEventListener("change", () => show(tabs.value()[0]));
+    show("Stripboard");
   }
 
   function drawSide() {
