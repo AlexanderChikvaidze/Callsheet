@@ -18,7 +18,7 @@ export function poweredBy(cls = "") {
 }
 
 function poster() {
-  return h("section", { class: "poster" },
+  return h("section", { class: "poster auth-poster" },
     h("div", { class: "poster-inner" },
       h("div", { class: "poster-brand" }, h("span", { class: "poster-logo" }, icon("slate")), h("span", {}, SITE.name.toUpperCase(), h("i", { class: "logo-dot" }, "."))),
       h("h1", { class: "wordmark" }, SITE.tagline),
