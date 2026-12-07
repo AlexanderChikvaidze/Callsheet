@@ -90,7 +90,9 @@ export function profileForm(initial = {}) {
     if (!v.campus) throw new Error("Add your city.");
     return v;
   }
-  return { el, values, photo: () => ({ file: photoFile, url: photoUrl }) };
+  return { el, values, photo: () => ({ file: photoFile, url: photoUrl }),
+    isActor: () => crafts.value().includes("Actor"),
+    onCraftsChange: (fn) => crafts.el.addEventListener("change", fn) };
 }
 
 /** Creates or updates a profile, keeping @handles unique with a transaction. */
@@ -119,7 +121,12 @@ export function editProfileModal(me) {
   const form = profileForm(me);
   const save = h("button", { class: "btn primary", onclick: async () => {
     busy(save, true, "Saving…");
-    try { await saveProfile(me.id, form, me); m.close(); toast("Profile saved"); }
+    try {
+      await saveProfile(me.id, form, me); m.close(); toast("Profile saved");
+      const actor = await import("./actor.js");
+      if (form.isActor() && !(me.crafts || []).includes("Actor") && !actor.hasActorProfile(await actor.loadActor(me.id, { fresh: true })))
+        actor.actorEditor({ ...me, ...form.values() }, { intro: "You added Actor. Set up your headshots and casting details so directors can find you." });
+    }
     catch (e) { fail(e); busy(save, false); }
   } }, "Save");
   const m = modal({
