@@ -51,7 +51,7 @@ export function start(el) {
       if (!snap.exists()) { teardownShell(); state.profile = null; renderOnboarding(root, user); return; }
       state.profile = { id: snap.id, ...snap.data() };
       primeUser(state.profile);
-      if (!shell) { mountShell(); import("./push.js").then((p) => p.initPush()).catch(() => {}); } else refreshMe();
+      if (!shell) { mountShell(); import("./push.js").then((p) => { p.initPush(); p.maybeAskPush(); }).catch(() => {}); } else refreshMe();
     }, (e) => {
       console.error(e);
       root.replaceChildren(h("div", { class: "center-screen" }, h("div", { class: "card narrow" }, h("div", { class: "card-pad" },
