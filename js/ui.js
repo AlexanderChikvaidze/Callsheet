@@ -82,6 +82,8 @@ const ICONS = {
   locate: `${C(12, 12, 3)} ${C(12, 12, 7.5)} M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22`,
   hospital: "M4 4h16v16H4z M12 8v8 M8 12h8",
   copy: "M8 8h12v12H8z M16 8V4H4v12h4",
+  play: "M8 5.5v13l11-6.5z",
+  film: "M4 4h16v16H4z M8 4v16 M16 4v16 M4 8h4 M4 12h4 M4 16h4 M16 8h4 M16 12h4 M16 16h4",
   spot: "M10.5 2.5h3 M10.8 2.5L3.5 21 M13.2 2.5L20.5 21 M12 11a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4 M7.8 21c.7-2.8 2.3-4.3 4.2-4.3s3.5 1.5 4.2 4.3",
 };
 export function icon(name, cls = "") {
