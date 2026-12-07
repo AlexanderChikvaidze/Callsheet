@@ -8,6 +8,7 @@ import { openDM } from "./dms.js";
 import { spotlightButton, spotlightStats } from "../spotlight.js";
 import { castingSection, hasActorProfile, actorEditor } from "../actor.js";
 import { filmGrid } from "./screening.js";
+import { watchCredits, creditsList } from "../credits.js";
 
 export async function renderProfile(view, ctx, handle) {
   view.classList.add("pad-view", "profile-view");
@@ -23,7 +24,7 @@ export async function renderProfile(view, ctx, handle) {
   const tabs = h("div", { class: "tabs line" });
   const body = h("div", { class: "prof-body" });
   view.append(head, tabs, body);
-  let posts = [], projects = [], films = [], actor = null, user = null, tab = "posts";
+  let posts = [], projects = [], films = [], credits = [], actor = null, user = null, tab = "posts";
 
   ctx.track(onSnapshot(doc(db, "users", uid), (s) => {
     if (!s.exists()) return;
@@ -64,6 +65,7 @@ export async function renderProfile(view, ctx, handle) {
       showCasting() ? tabBtn("casting", "Casting") : null,
       tabBtn("posts", "Posts", posts.length),
       tabBtn("projects", "Projects", projects.length),
+      credits.length ? tabBtn("credits", "Credits", credits.length) : null,
       films.length || isMe ? tabBtn("films", "Films", films.length) : null,
     ].filter(Boolean));
   };
@@ -74,6 +76,7 @@ export async function renderProfile(view, ctx, handle) {
       body.replaceChildren(castingSection(user || { id: uid }, actor, { isMe, onEdit: () => actorEditor(ctx.me) }));
       return;
     }
+    if (tab === "credits") { body.replaceChildren(creditsList(credits, { isMe })); return; }
     if (tab === "films") {
       body.replaceChildren(films.length ? filmGrid(films) : empty(isMe ? "Screen your first film" : "No films yet", isMe ? "Add a finished film from YouTube or Vimeo to the Screening room." : "",
         isMe ? h("a", { class: "btn primary", href: "#/screening/new" }, icon("plus"), "Submit a film") : null));
@@ -107,6 +110,7 @@ export async function renderProfile(view, ctx, handle) {
     if (hasActorProfile(actor) && tab === "posts" && !posts.length) tab = "casting";
     drawTabs(); if (tab === "casting" || !first) draw();
   }, () => {}));
+  ctx.track(watchCredits(uid, (list) => { credits = list; drawTabs(); if (tab === "credits") draw(); }));
   ctx.track(onSnapshot(query(collection(db, "films"), where("ownerId", "==", uid), limit(100)), (s) => {
     films = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort(newest);
     drawTabs(); if (tab === "films") draw();
