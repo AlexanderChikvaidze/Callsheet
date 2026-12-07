@@ -13,6 +13,10 @@ export function domainAllowed(email = "") {
   return ALLOWED_EMAIL_DOMAINS.some((x) => d === x || d.endsWith("." + x));
 }
 
+export function poweredBy(cls = "") {
+  return h("a", { class: `powered ${cls}`, href: "https://treliazori.com", target: "_blank", rel: "noopener" }, "powered by ", h("b", {}, "TRELIAZORI"));
+}
+
 function poster() {
   return h("section", { class: "poster" },
     h("div", { class: "poster-inner" },
@@ -23,6 +27,7 @@ function poster() {
         h("li", {}, icon("servers"), h("span", {}, h("b", {}, "Chat with your team. "), "Every project gets its own group chat with channels.")),
         h("li", {}, icon("feed"), h("span", {}, h("b", {}, "Share your work. "), "Post stills, behind-the-scenes and finished pieces.")),
       ),
+      poweredBy(),
     ),
   );
 }
