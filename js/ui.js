@@ -82,6 +82,7 @@ const ICONS = {
   locate: `${C(12, 12, 3)} ${C(12, 12, 7.5)} M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22`,
   hospital: "M4 4h16v16H4z M12 8v8 M8 12h8",
   copy: "M8 8h12v12H8z M16 8V4H4v12h4",
+  spot: "M10.5 2.5h3 M10.8 2.5L3.5 21 M13.2 2.5L20.5 21 M12 11a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4 M7.8 21c.7-2.8 2.3-4.3 4.2-4.3s3.5 1.5 4.2 4.3",
 };
 export function icon(name, cls = "") {
   const s = document.createElement("span");
@@ -294,7 +295,9 @@ export function pickFile(accept) {
 
 // ── Form bits ─────────────────────────────────────────────────
 export function field(label, control, hint) {
-  return h("label", { class: "field" }, h("span", { class: "field-label" }, label), control, hint ? h("span", { class: "field-hint" }, hint) : null);
+  // A <label> forwards clicks to its first button, so only wrap single inputs in one
+  const single = control instanceof Element && /^(INPUT|SELECT|TEXTAREA)$/.test(control.tagName);
+  return h(single ? "label" : "div", { class: "field" }, h("span", { class: "field-label" }, label), control, hint ? h("span", { class: "field-hint" }, hint) : null);
 }
 export function select(options, value, attrs = {}) {
   return h("select", attrs, options.map((o) => {
