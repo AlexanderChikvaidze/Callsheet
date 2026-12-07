@@ -1,7 +1,7 @@
 {
   "name": "PROJECT.",
   "short_name": "PROJECT",
-  "description": "The social network for filmmakers. Powered by TRELIAZORI.",
+  "description": "The social network for filmmakers and actors. Powered by TRELIAZORI.",
   "start_url": "./#/feed",
   "scope": "./",
   "display": "standalone",
