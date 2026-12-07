@@ -5,6 +5,7 @@ import { h, icon, avatar, empty, errorBox, linkify, ago, plural, toDate, lightbo
 const newest = (a, b) => toDate(b.createdAt) - toDate(a.createdAt);
 import { editProfileModal, linkRow, metaLine, userMenu } from "../people.js";
 import { openDM } from "./dms.js";
+import { spotlightButton, spotlightStats } from "../spotlight.js";
 
 export async function renderProfile(view, ctx, handle) {
   view.classList.add("pad-view", "profile-view");
@@ -36,12 +37,14 @@ export async function renderProfile(view, ctx, handle) {
         u.crafts?.length ? h("div", { class: "chips static" }, u.crafts.map((c) => h("span", { class: "chip on" }, c))) : null,
         u.bio ? h("p", { class: "prof-bio" }, linkify(u.bio)) : null,
         linkRow(u.links),
-        h("div", { class: "row gap" },
+        spotlightStats(u),
+        h("div", { class: "row gap prof-actions" },
           me ? [
             h("button", { class: "btn", onclick: () => editProfileModal(ctx.me) }, icon("edit"), "Edit profile"),
             h("button", { class: "btn ghost", onclick: () => signOut(auth) }, icon("logout"), "Sign out"),
           ] : [
             h("button", { class: "btn primary", onclick: () => openDM(u) }, icon("chat"), "Message"),
+            spotlightButton(u),
             h("button", { class: "icon-btn", title: "More", onclick: () => userMenu(u) }, icon("dots")),
           ]),
       ),
