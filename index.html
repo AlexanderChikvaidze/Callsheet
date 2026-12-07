@@ -28,7 +28,7 @@
       if (document.readyState === "complete") phoneRules(); else addEventListener("load", phoneRules);
     })();
   </script>
-  <title>PROJECT. — the social network for filmmakers</title>
+  <title>PROJECT. — the social network for filmmakers & actors</title>
   <meta name="description" content="The social network for filmmakers. Find cast and crew, plan your shoot and share your work. Powered by TRELIAZORI.">
   <meta name="theme-color" content="#000000">
   <!-- Installable app (add to home screen) -->
@@ -38,13 +38,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="PROJECT">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <link rel="icon" href="assets/favicon.svg?v=35" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.svg?v=36" type="image/svg+xml">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Logo typeface: only the letters of "PROJECT." are downloaded (tiny) -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&text=PROJECT.&display=block">
-  <link rel="stylesheet" href="css/style.css?v=35">
+  <link rel="stylesheet" href="css/style.css?v=36">
 </head>
 <body>
   <style>
@@ -195,6 +195,6 @@
     if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.open) location.href = e.data.open; });
     addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__installPrompt = e; document.dispatchEvent(new Event("installable")); });
   </script>
-  <script type="module" src="js/main.js?v=35"></script>
+  <script type="module" src="js/main.js?v=36"></script>
 </body>
 </html>
