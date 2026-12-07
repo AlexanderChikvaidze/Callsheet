@@ -280,8 +280,11 @@ export function reportModal(p) {
 export function userMenu(p) {
   const m = modal({ title: p.name, body: h("div", { class: "menu" },
     h("button", { class: "menu-item", onclick: () => { m.close(); toggleBlock(p); } }, icon("x"), isBlocked(p.id) ? "Unblock" : "Block"),
-    h("button", { class: "menu-item danger-t", onclick: () => { m.close(); reportModal(p); } }, icon("bell"), "Report")) });
+    h("button", { class: "menu-item danger-t", onclick: () => { m.close(); reportModal(p); } }, icon("bell"), "Report"),
+    ...adminItems(p, () => m.close())) });
 }
+let adminItems = () => [];
+import("./admin.js").then((a) => { adminItems = a.adminUserItems; });
 
 /** Quick profile popup (click any avatar). */
 export async function openProfileCard(uid) {
