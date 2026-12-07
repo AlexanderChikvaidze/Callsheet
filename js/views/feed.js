@@ -4,6 +4,7 @@ import {
   serverTimestamp, arrayUnion, arrayRemove, increment, writeBatch, uploadFile,
 } from "../fb.js";
 import { h, icon, avatar, linkify, ago, compressImage, pickFile, pickFiles, compressToBudget, toast, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton, founderMark } from "../ui.js";
+import { isAdmin, adminDelete } from "../admin.js";
 import { USE_STORAGE } from "../config.js";
 import { openProfileCard, notify, metaLine, isBlocked, refreshAvatars } from "../people.js";
 import { state } from "../state.js";
@@ -164,7 +165,7 @@ function postCard(p, ctx) {
     h("span", { class: "mono dim small" }, ago(p.createdAt)),
     p.authorId === uid ? h("button", { class: "icon-btn sm", title: "Delete post", onclick: async () => {
       if (await confirmBox("Delete this post?")) deleteDoc(doc(db, "posts", p.id)).catch(fail);
-    } }, icon("trash")) : null,
+    } }, icon("trash")) : adminDelete("post", doc(db, "posts", p.id)),
   );
   const photos = p.images?.length ? p.images : p.image ? [p.image] : [];
   const media = photos.length ? carousel(photos, (fig) => { burst(fig); if (!isLiked()) toggleLike(); }) : null;
@@ -218,7 +219,7 @@ function postCard(p, ctx) {
     unsubComments = onSnapshot(query(collection(db, "posts", p.id, "comments"), orderBy("createdAt"), limit(100)), (snap) => {
       list.replaceChildren(...snap.docs.map((d) => {
         const c = { id: d.id, ...d.data({ serverTimestamps: "estimate" }) };
-        const canDel = c.authorId === uid || p.authorId === uid;
+        const canDel = c.authorId === uid || p.authorId === uid || isAdmin();
         return h("div", { class: "cmt" },
           h("button", { class: "plain", onclick: () => openProfileCard(c.authorId) }, avatar({ ...c.author, id: c.authorId }, 28)),
           h("div", { class: "grow" }, h("b", {}, c.author?.name, founderMark(c.authorId)), " ", linkify(c.text), h("span", { class: "mono dim small" }, "  " + ago(c.createdAt))),
