@@ -22,6 +22,13 @@ export const USE_STORAGE = false;
 // Only accounts listed here get the badge, and nobody can add themselves from the site.
 export const FOUNDERS = ["FcSsT0OuP5bYyudX2FEqbl2Ex502"];
 
+// Phone notifications (free). Leave as is until you've done the setup steps:
+//   workerUrl = your Cloudflare Worker address,  vapidKey = Firebase → Project settings → Cloud Messaging → Web Push certificates → Key pair
+export const PUSH = {
+  workerUrl: "PASTE_WORKER_URL",
+  vapidKey: "PASTE_VAPID_KEY",
+};
+
 export const SITE = {
   name: "Project",
   tagline: "The social network for filmmakers.",
