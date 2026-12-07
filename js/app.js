@@ -86,6 +86,7 @@ function mountShell() {
     h("a", { class: "rail-logo", href: "#/feed", title: SITE.name }, logoMark(), h("span", { class: "rail-label brand" }, SITE.name.toUpperCase(), h("i", { class: "logo-dot" }, "."))),
     railBtn("feed", "Feed", "feed"),
     railBtn("board", "Projects", "slate"),
+    railBtn("screening", "Screening", "film"),
     railBtn("people", "People", "users"),
     railBtn("dm", "Messages", "chat", dmBadge),
     h("button", { class: "rail-btn", title: "Notifications", "aria-label": "Notifications", onclick: openNotifications }, h("span", { class: "rail-ic" }, icon("bell"), notifBadge), h("span", { class: "rail-label" }, "Notifications")),
@@ -222,6 +223,7 @@ async function route() {
       case "u": (await import("./views/profile.js")).renderProfile(view, ctx, parts[1]); break;
       case "people": (await import("./views/directory.js")).renderDirectory(view, ctx); break;
       case "tools": (await import("./views/tools.js")).renderTools(view, ctx, parts.slice(1)); break;
+      case "screening": (await import("./views/screening.js")).renderScreening(view, ctx, parts.slice(1)); break;
       case "cs": (await import("./views/tool-callsheet.js")).renderSharedCallsheet(view, ctx, parts[1], parts[2]); break;
       default: navigate("/feed");
     }
