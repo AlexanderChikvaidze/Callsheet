@@ -97,6 +97,7 @@ function mountShell() {
     h("a", { class: "rail-btn add", href: "#/servers", title: "Create or join a server" }, h("span", { class: "rail-ic" }, icon("plus")), h("span", { class: "rail-label" }, "New server")),
     h("div", { class: "grow" }),
     meBtn,
+    h("a", { class: "powered rail-label rail-powered", href: "https://treliazori.com", target: "_blank", rel: "noopener" }, "powered by ", h("b", {}, "TRELIAZORI")),
   );
   const mob = h("nav", { class: "mobnav" },
     NAV.map(([k, l, ic]) => h("a", { href: `#/${k}`, "data-nav": k }, icon(ic), h("span", {}, l), k === "dm" ? dmBadge.cloneNode() : null)),
