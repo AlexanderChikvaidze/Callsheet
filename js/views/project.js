@@ -1,6 +1,8 @@
 // One project listing: details, script, roles, applications.
 import { parseVideo, videoThumb, cinema, providerName, VIDEO_HINT } from "../media.js";
 import { loadActor, hasActorProfile, actorEditor, actorCard } from "../actor.js";
+import { isAdmin, adminDelete } from "../admin.js";
+import { projectCredits } from "../credits.js";
 import {
   db, collection, doc, query, orderBy, onSnapshot, setDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, getDoc,
 } from "../fb.js";
@@ -34,8 +36,11 @@ export function renderProject(view, ctx, pid) {
     draw();
   }, () => {}));
 
+  let creditsEl = null;
   function draw() {
     if (!p) return;
+    if (!creditsEl) creditsEl = projectCredits(pid, ctx, { title: "Credits" });
+    setTimeout(() => { if (creditsEl && !creditsEl.isConnected) view.append(creditsEl); });
     setTimeout(() => refreshAvatars(view));
     const owner = p.ownerId === ctx.uid;
     const openRoles = (p.roles || []).filter((r) => !r.filled);
@@ -59,7 +64,8 @@ export function renderProject(view, ctx, pid) {
             h("div", { class: "grow" }),
             !owner ? h("button", { class: "btn ghost sm", onclick: async () => { const s = await getDoc(doc(db, "users", p.ownerId)); if (s.exists()) openDM({ id: s.id, ...s.data() }); } }, icon("chat"), "Message") : null,
             p.serverId && (owner || myApp?.status === "accepted") ? h("a", { class: "btn sm", href: `#/s/${p.serverId}` }, icon("servers"), "Project chat") : null),
-          owner ? ownerBar() : null,
+          owner ? ownerBar() : isAdmin() ? h("div", { class: "owner-bar admin" }, h("span", { class: "small" }, "Admin"), h("div", { class: "grow" }),
+            adminDelete("project", pRef, { after: () => navigate("/board") })) : null,
           myApp ? myAppBanner() : null,
           p.synopsis ? h("section", { class: "block" }, h("h2", { class: "sec-h" }, "Notes"), h("div", { class: "prose" }, linkify(p.synopsis))) : null,
           p.scriptUrl ? h("a", { class: "script-card", href: safeUrl(p.scriptUrl), target: "_blank", rel: "noopener" },
@@ -97,6 +103,7 @@ export function renderProject(view, ctx, pid) {
       h("span", { class: "small" }, "Your project"),
       h("div", { class: "grow" }),
       h("button", { class: "btn ghost sm", onclick: () => projectModal(ctx, p) }, icon("edit"), "Edit"),
+      h("button", { class: "btn sm wrap-btn", onclick: async () => (await import("../credits.js")).wrapModal(ctx, p) }, icon("check"), p.wrapped ? "Edit credits" : "Wrap & credit"),
       h("button", { class: "btn ghost sm", onclick: () => updateDoc(pRef, { status: p.status === "closed" ? "open" : "closed" }).catch(fail) }, p.status === "closed" ? "Reopen" : "Close listing"),
       h("button", { class: "btn ghost sm danger-t", onclick: async () => {
         if (!(await confirmBox("Take this listing down? Applications go with it."))) return;
