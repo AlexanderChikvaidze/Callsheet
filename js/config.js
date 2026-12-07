@@ -31,7 +31,7 @@ export const PUSH = {
 
 export const SITE = {
   name: "Project",
-  tagline: "The social network for filmmakers.",
+  tagline: "The social network for filmmakers and actors.",
 };
 
 // Leave empty to let anyone sign up.
