@@ -126,6 +126,7 @@ export function editProfileModal(me) {
     title: "Edit profile", cls: "wide",
     body: h("div", {}, form.el,
       h("div", { class: "row between profile-extras" },
+        h("button", { class: "btn sm", onclick: async () => { m.close(); (await import("./actor.js")).actorEditor(me); } }, icon("user"), "Actor profile"),
         h("button", { class: "linkish", onclick: async () => { m.close(); (await import("./tour.js")).startTour({ replay: true }); } }, "Show tour again"),
         h("button", { class: "linkish danger-t delete-acc", onclick: () => { m.close(); deleteAccountModal(me); } }, "Delete account"))),
     actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save],
@@ -210,6 +211,9 @@ async function wipeUserData(me) {
   (me.applied || []).forEach((pid) => del(doc(db, "projects", pid, "applications", uid)));
   notifs.forEach((d) => del(d.ref));
   tools.forEach((d) => del(d.ref));
+  try { (await (await import("./views/screening.js")).myFilmRefs(uid)).forEach((r) => del(r)); } catch {}
+  del(doc(db, "actors", uid));
+  
   if (me.handle && (await getDoc(doc(db, "handles", me.handle))).data()?.uid === uid) del(doc(db, "handles", me.handle));
   del(doc(db, "users", uid));   // last, so the rest can still check who you are
 
