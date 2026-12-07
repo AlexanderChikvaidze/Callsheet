@@ -239,11 +239,13 @@ function notifText(n) {
     case "declined": return [h("b", {}, n.fromName), " passed on your application for ", h("b", {}, n.projectTitle)];
     case "comment": return [h("b", {}, n.fromName), " commented: ", h("span", { class: "dim" }, `“${n.text}”`)];
     case "server": return [h("b", {}, n.fromName), " added you to ", h("b", {}, n.serverName)];
+    case "spotlight": return [h("b", {}, n.fromName), " put you in their spotlight"];
     case "callsheet": return [h("b", {}, n.fromName), " sent the call sheet for ", h("b", {}, n.serverName || "your project"), n.dayLabel ? ` — ${n.dayLabel}` : ""];
     default: return [h("b", {}, n.fromName), " ", n.text || ""];
   }
 }
 function notifHref(n) {
+  if (n.kind === "spotlight" && n.fromHandle) return `#/u/${n.fromHandle}`;
   if (n.kind === "callsheet" && n.serverId && n.csId) return `#/cs/${n.serverId}/${n.csId}`;
   if (n.kind === "accepted" && n.serverId) return `#/s/${n.serverId}`;
   if (n.projectId) return `#/board/${n.projectId}`;
