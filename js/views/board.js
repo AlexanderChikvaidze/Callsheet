@@ -28,7 +28,9 @@ export function renderBoard(view, ctx) {
   view.append(
     h("header", { class: "view-head" },
       h("div", {}, h("h1", {}, "Projects")),
-      h("button", { class: "btn primary", onclick: () => projectModal(ctx) }, icon("plus"), "New")),
+      h("div", { class: "row gap-s" },
+        h("a", { class: "btn", href: "#/shoots" }, icon("calendar"), h("span", {}, "My shoot days")),
+        h("button", { class: "btn primary", onclick: () => projectModal(ctx) }, icon("plus"), "New"))),
     h("div", { class: "filters" }, kind.el, h("div", { class: "filters-r" }, h("label", { class: "search-wrap" }, icon("search"), search), moreBtn)),
     more,
     list,
