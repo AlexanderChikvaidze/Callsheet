@@ -1,4 +1,6 @@
 // One project listing: details, script, roles, applications.
+import { parseVideo, videoThumb, cinema, providerName, VIDEO_HINT } from "../media.js";
+import { loadActor, hasActorProfile, actorEditor, actorCard } from "../actor.js";
 import {
   db, collection, doc, query, orderBy, onSnapshot, setDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, getDoc,
 } from "../fb.js";
@@ -129,6 +131,7 @@ export function renderProject(view, ctx, pid) {
         h("div", { class: "row gap-s wrap" }, h("b", {}, a.applicant?.name), h("span", { class: "tag" }, a.role), h("span", { class: "mono dim small" }, ago(a.createdAt))),
         h("div", { class: "mono dim small" }, metaLine(a.applicant || {})),
         a.message ? h("p", { class: "app-msg" }, a.message) : null,
+        parseVideo(a.tape) ? h("div", { class: "app-tape" }, videoThumb(parseVideo(a.tape), { onPlay: () => watchTape(a), label: "Self-tape" })) : null,
         link ? h("a", { class: "tag-link", href: link, target: "_blank", rel: "noopener noreferrer" }, icon("link"), "Reel / portfolio") : null),
       h("div", { class: "app-actions" },
         a.status === "pending" ? [
@@ -136,6 +139,22 @@ export function renderProject(view, ctx, pid) {
           h("button", { class: "btn ghost sm", onclick: () => decide(a, "declined") }, "Pass"),
         ] : h("span", { class: `small st-t-${a.status}` }, a.status[0].toUpperCase() + a.status.slice(1)),
         h("button", { class: "icon-btn sm", title: "Message", onclick: async () => { const s = await getDoc(doc(db, "users", a.applicantId)); if (s.exists()) openDM({ id: s.id, ...s.data() }); } }, icon("chat"))));
+  }
+
+  async function watchTape(a) {
+    const v = parseVideo(a.tape);
+    const [actor, us] = await Promise.all([loadActor(a.applicantId), getDoc(doc(db, "users", a.applicantId)).catch(() => null)]);
+    const u = us?.exists() ? { id: us.id, ...us.data() } : { id: a.applicantId, ...(a.applicant || {}) };
+    let c;
+    const done = (status) => { c.close(); decide(a, status); };
+    c = cinema(v, {
+      title: `${u.name} — ${a.role}`, sub: a.message ? `“${a.message.slice(0, 140)}${a.message.length > 140 ? "…" : ""}”` : "",
+      side: actorCard(u, actor),
+      actions: a.status === "pending" ? [
+        h("button", { class: "btn ghost", onclick: () => done("declined") }, "Pass"),
+        h("button", { class: "btn primary", onclick: () => done("accepted") }, icon("check"), "Cast them"),
+      ] : h("span", { class: `small st-t-${a.status}` }, a.status[0].toUpperCase() + a.status.slice(1)),
+    });
   }
 
   async function decide(a, status) {
@@ -152,13 +171,33 @@ export function renderProject(view, ctx, pid) {
     const role = select(open.map((r) => [r.title, `${r.kind === "cast" ? "Cast" : "Crew"} — ${r.title}`]), roleTitle || open[0]?.title);
     const msg = h("textarea", { rows: 4, maxlength: 1000, placeholder: "Why you, relevant experience, availability for the dates…" });
     const link = h("input", { placeholder: "Reel, portfolio, headshot or IMDb link", value: ctx.me.links?.reel || "" });
+    // self-tape (cast roles)
+    const tape = h("input", { placeholder: "Paste your self-tape link" });
+    const tapePrev = h("div", { class: "tape-prev" });
+    const actorHint = h("div", { class: "tape-hint" });
+    const isCast = () => (p.roles || []).find((r) => r.title === role.value)?.kind === "cast";
+    const tapeField = field("Self-tape", h("div", { class: "stack-s" }, tape, tapePrev, actorHint), `${VIDEO_HINT} Directors watch it next to your headshots.`);
+    const syncTape = () => {
+      tapeField.hidden = !isCast();
+      const v = parseVideo(tape.value);
+      tapePrev.replaceChildren(...(v ? [videoThumb(v, { onPlay: () => cinema(v, { title: "Your self-tape" }), label: providerName(v) })]
+        : tape.value.trim() ? [h("span", { class: "small danger-t" }, "That link won't play here. Use YouTube, Vimeo or Google Drive.")] : []));
+    };
+    tape.addEventListener("input", syncTape);
+    role.addEventListener("change", syncTape);
+    loadActor(ctx.uid).then((a) => {
+      if (!hasActorProfile(a)) actorHint.replaceChildren(icon("user"), h("span", {}, "Add headshots to your actor profile so directors see them with your tape. "),
+        h("button", { class: "linkish", onclick: () => actorEditor(ctx.me) }, "Set it up"));
+    });
     const go = h("button", { class: "btn primary", onclick: async () => {
+      if (isCast() && tape.value.trim() && !parseVideo(tape.value)) return toast("Use a YouTube, Vimeo or Google Drive link for your self-tape", "err");
       busy(go, true, "Sending…");
       try {
         const me = ctx.me;
         await setDoc(doc(pRef, "applications", me.id), {
           applicantId: me.id, applicant: authorOf(me), projectId: p.id, projectTitle: p.title, ownerId: p.ownerId,
           role: role.value, message: msg.value.trim(), link: link.value.trim(), status: "pending", createdAt: serverTimestamp(),
+          ...(isCast() && parseVideo(tape.value) ? { tape: tape.value.trim() } : {}),
         });
         updateDoc(doc(db, "users", me.id), { applied: arrayUnion(p.id) }).catch(() => {});
         notify(p.ownerId, { kind: "application", projectId: p.id, projectTitle: p.title, role: role.value });
@@ -167,8 +206,9 @@ export function renderProject(view, ctx, pid) {
     } }, "Send application");
     const m = modal({
       title: `Apply — ${p.title}`,
-      body: h("div", { class: "stack" }, field("Role", role), field("Message", msg), field("Link", link, "Your profile is attached automatically.")),
+      body: h("div", { class: "stack" }, field("Role", role), tapeField, field("Message", msg), field("Link", link, "Your profile is attached automatically.")),
       actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), go],
     });
+    syncTape();
   }
 }
