@@ -1,10 +1,9 @@
 // Feed: Instagram-style posts with photos, likes and comments.
 import {
-  db, collection, doc, query, orderBy, limit, onSnapshot, addDoc, deleteDoc, updateDoc, where,
+  db, collection, doc, query, orderBy, limit, onSnapshot, addDoc, deleteDoc, updateDoc,
   serverTimestamp, arrayUnion, arrayRemove, increment, writeBatch, uploadFile,
 } from "../fb.js";
-import { h, icon, avatar, linkify, ago, compressImage, pickFile, pickFiles, compressToBudget, toast, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton, founderMark, chips, toDate } from "../ui.js";
-import { mySpotlight } from "../spotlight.js";
+import { h, icon, avatar, linkify, ago, compressImage, pickFile, pickFiles, compressToBudget, toast, fail, confirmBox, authorOf, empty, errorBox, busy, plural, skeleton, founderMark } from "../ui.js";
 import { USE_STORAGE } from "../config.js";
 import { openProfileCard, notify, metaLine, isBlocked, refreshAvatars } from "../people.js";
 import { state } from "../state.js";
@@ -21,16 +20,6 @@ export function renderFeed(view, ctx) {
     h("div", { class: "feed-grid" }, h("div", { class: "feed-col" }, installSlot, composer(ctx), list)),
   );
 
-  // Everyone / Spotlight (posts from people in your spotlight)
-  let mode = localStorage.getItem("feed-mode") === "Spotlight" ? "Spotlight" : "Everyone";
-  const tabs = chips(["Everyone", "Spotlight"], [mode], { single: true, segmented: true });
-  tabs.el.classList.add("feed-tabs");
-  list.before(tabs.el);
-  tabs.el.addEventListener("change", () => {
-    mode = tabs.value()[0];
-    try { localStorage.setItem("feed-mode", mode); } catch {}
-    subscribe();
-  });
 
   const cards = new Map();
   let unsubs = [];
@@ -39,10 +28,7 @@ export function renderFeed(view, ctx) {
   function render(docs) {
     if (!docs.length) {
       cards.forEach((c) => c.destroy()); cards.clear();
-      list.replaceChildren(mode === "Spotlight"
-        ? empty("Nothing in your spotlight yet", mySpotlight().length ? "The people in your spotlight haven't posted yet." : "Open someone's profile and tap Spotlight to see their posts here.",
-            mySpotlight().length ? null : h("a", { class: "btn", href: "#/people" }, icon("users"), "Find people"))
-        : empty("No posts yet", "Share a still, a behind-the-scenes shot, or what you're working on."));
+      list.replaceChildren(empty("No posts yet", "Share a still, a behind-the-scenes shot, or what you're working on."));
       return;
     }
     if (!cards.size) list.replaceChildren();
@@ -64,29 +50,11 @@ export function renderFeed(view, ctx) {
     unsubs.forEach((f) => f()); unsubs = [];
     cards.forEach((c) => c.destroy()); cards.clear();
     list.replaceChildren(...skeleton("post", 2));
-    if (mode === "Everyone") {
-      unsubs.push(onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(50)), (snap) => {
-        render(snap.docs.filter((d) => !isBlocked(d.data().authorId)).map(toPost));
-      }, (e) => list.replaceChildren(errorBox(e))));
-      return;
-    }
-    const ids = mySpotlight().filter((u) => !isBlocked(u));
-    if (!ids.length) { render([]); return; }
-    // Firestore "in" takes up to 30 values, so listen in groups and merge
-    const groups = [];
-    for (let i = 0; i < ids.length; i += 30) groups.push(ids.slice(i, i + 30));
-    const parts = groups.map(() => null);
-    groups.forEach((g, gi) => unsubs.push(onSnapshot(query(collection(db, "posts"), where("authorId", "in", g)), (snap) => {
-      parts[gi] = snap.docs.map(toPost);
-      if (parts.some((x) => x === null)) return;
-      render(parts.flat().sort((a, b) => toDate(b.createdAt) - toDate(a.createdAt)).slice(0, 100));
-    }, (e) => list.replaceChildren(errorBox(e)))));
+    unsubs.push(onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(50)), (snap) => {
+      render(snap.docs.filter((d) => !isBlocked(d.data().authorId)).map(toPost));
+    }, (e) => list.replaceChildren(errorBox(e))));
   }
   subscribe();
-  // someone added/removed while you're on the Spotlight tab
-  const onSpot = () => { if (mode === "Spotlight" && list.isConnected) subscribe(); };
-  document.addEventListener("spotlight-change", onSpot);
-  ctx.track(() => document.removeEventListener("spotlight-change", onSpot));
   ctx.track(() => cards.forEach((c) => c.destroy()));
 }
 
