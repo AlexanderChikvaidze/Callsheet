@@ -173,8 +173,8 @@ export function mountChat(host, ctx, opts) {
         const msg = { authorId: me.id, author: authorOf(me), text, image, ...(att ? { file: att } : {}), createdAt: serverTimestamp() };
         ta.value = ""; grow(); setFile(null);
         atBottom = true;
-        await addDoc(col, msg);
-        onSent?.(msg);
+        const sentRef = await addDoc(col, msg);
+        onSent?.(msg, sentRef);
       } catch (e) { fail(e); progress.hidden = true; }
       sending = false; sendBtn.disabled = false; ta.focus();
     }
