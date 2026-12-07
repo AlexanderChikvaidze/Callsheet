@@ -70,6 +70,7 @@ export function mountSchedule(host, ctx, { sid, server }) {
       editor && !preview ? tb("sliders", "Dates", settingsModal, "ghost") : null,
       isOwner() && !preview ? tb("lock", "Access", accessModal, "ghost") : null,
       editor ? tb(preview ? "edit" : "feed", preview ? "Back to editing" : "Preview", () => { preview = !preview; render(); }, preview ? "primary" : "ghost") : null,
+      !preview ? tb("users", "Day out of Days", doodModal, "ghost") : null,
       tb("file", "Print", printBoard, "ghost"),
     ].flat().filter(Boolean));
   };
@@ -421,13 +422,22 @@ export function mountSchedule(host, ctx, { sid, server }) {
     const m = modal({ title: editing ? "Breakdown sheet" : "New scene", cls: "wide", body, actions });
   }
 
-  function castModal(after) {
+  async function castModal(after) {
     const rows = h("div", { class: "cast-list" });
     let cast = structuredClone(data.cast || []);
+    const { getUser } = await import("../people.js");
+    const members = (await Promise.all((server()?.members || []).map((u) => getUser(u).catch(() => null)))).filter(Boolean);
+    const memberSel = (c) => {
+      const el = select([["", "Not on PROJECT"], ...members.map((u) => [u.id, u.name])], c.uid || "");
+      el.title = "Their PROJECT account — they'll see their shoot days";
+      el.addEventListener("change", () => { c.uid = el.value || null; if (el.value && !c.actor) { c.actor = members.find((u) => u.id === el.value)?.name || ""; draw(); } });
+      return el;
+    };
     const draw = () => rows.replaceChildren(...(cast.length ? cast.slice().sort((a, b) => a.num - b.num).map((c) => h("div", { class: "cast-row" },
       h("span", { class: "cast-num" }, c.num),
       canEdit() ? h("input", { value: c.character, placeholder: "Character", oninput: (e) => { c.character = e.target.value.toUpperCase(); } }) : h("b", {}, c.character),
       canEdit() ? h("input", { value: c.actor || "", placeholder: "Actor (optional)", oninput: (e) => { c.actor = e.target.value; } }) : h("span", { class: "dim" }, c.actor || ""),
+      canEdit() && members.length ? memberSel(c) : null,
       canEdit() ? h("button", { class: "icon-btn sm", title: "Remove", onclick: () => { cast = cast.filter((x) => x.id !== c.id); draw(); } }, icon("x")) : null,
     )) : [h("p", { class: "dim small" }, "No cast members yet.")]));
     draw();
@@ -440,10 +450,23 @@ export function mountSchedule(host, ctx, { sid, server }) {
       const clean = cast.filter((c) => c.character.trim()).map((c) => ({ ...c, character: c.character.trim() }));
       m.close();
       mutate((d) => { d.cast = clean; });
-      setTimeout(() => after?.(), 50);
+      setTimeout(() => { if (typeof after === "function") after(); }, 50);
     } }, "Save");
     const m = modal({ title: "Cast list", body: h("div", { class: "stack" }, h("p", { class: "dim small" }, "Cast ID numbers show on each strip. Numbers stay the same if you remove someone."), rows, add),
       actions: canEdit() ? [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save] : [h("button", { class: "btn ghost", onclick: () => m.close() }, "Close")] });
+  }
+
+  async function doodModal() {
+    const { doodTable } = await import("../dood.js");
+    const { printNode } = await import("./tool-kit.js");
+    const title = server()?.name || "";
+    const m = modal({ title: "Day out of Days", cls: "wide dood-modal", body: h("div", { class: "stack" },
+      h("p", { class: "dim small" }, "Worked out from the stripboard: which shoot days each cast member works. Link cast to their PROJECT accounts (Cast button) and it shows up in their My shoot days."),
+      doodTable(data)),
+      actions: [
+        h("a", { class: "btn ghost", href: "#/shoots", onclick: () => m.close() }, "My shoot days"),
+        h("button", { class: "btn", onclick: () => printNode(h("div", { class: "pp dood-paper" }, doodTable(data, { title })), { landscape: true }) }, icon("file"), "Print"),
+        h("button", { class: "btn primary", onclick: () => m.close() }, "Done")] });
   }
 
   function settingsModal() {
