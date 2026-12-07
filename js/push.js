@@ -152,3 +152,40 @@ export function pushPromo(onDone) {
     h("button", { class: "icon-btn", title: "Hide", onclick: () => { ls.set("pushPromoHidden", "1"); card.remove(); } }, icon("x")));
   return card;
 }
+
+// ── Gentle reminder a few seconds after opening the app ──────
+// Shows only on devices that can get notifications but haven't been asked yet,
+// never during the welcome tour, and backs off after "Not now" (3 days, then 10, then stops).
+const ASK_AT = "pushAskAt", ASK_N = "pushAskCount";
+export function maybeAskPush() {
+  let tries = 0;
+  const check = () => {
+    if (pushSupport() !== "ok" || Notification.permission !== "default" || pushOn()) return;
+    const n = +ls.get(ASK_N) || 0, last = +ls.get(ASK_AT) || 0;
+    if (n >= 3 || Date.now() - last < (n === 1 ? 3 : 10) * 864e5 * (n ? 1 : 0)) return;
+    // wait until the tour is finished and nothing else is open
+    const busy = !state.profile?.tourDone || document.querySelector(".tour-hole, .tour-card, .modal-wrap, .modal, .push-ask");
+    if (busy) { if (++tries < 60) setTimeout(check, 5000); return; }
+    showAsk();
+  };
+  setTimeout(check, 4000);
+}
+function showAsk() {
+  const close = (snooze) => {
+    if (snooze) { ls.set(ASK_AT, String(Date.now())); ls.set(ASK_N, String((+ls.get(ASK_N) || 0) + 1)); }
+    el.classList.remove("on"); setTimeout(() => el.remove(), 350);
+  };
+  const go = h("button", { class: "btn primary", onclick: async () => {
+    busy(go, true, "Turning on…");
+    try { await enablePush(); toast("Notifications on"); close(false); }
+    catch (e) { fail(e); close(true); }
+  } }, "Turn on notifications");
+  const el = h("div", { class: "push-ask", role: "dialog", "aria-label": "Turn on notifications" },
+    h("div", { class: "push-ask-ic" }, icon("bell")),
+    h("div", { class: "push-ask-text" },
+      h("b", {}, "Don't miss a call time"),
+      h("span", {}, "Get a notification when someone messages you, sends a call sheet, or answers your application.")),
+    h("div", { class: "push-ask-btns" }, go, h("button", { class: "btn ghost", onclick: () => close(true) }, "Not now")));
+  document.body.append(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+}
