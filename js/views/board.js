@@ -117,7 +117,7 @@ export function projectModal(ctx, existing = null) {
   const rolesEl = h("div", { class: "roles-edit" });
   const drawRoles = () => rolesEl.replaceChildren(...roles.map((r, i) => {
     const k = select([["cast", "Cast"], ["crew", "Crew"]], r.kind, { onchange: (ev) => { r.kind = ev.target.value; } });
-    const t = h("input", { value: r.title, maxlength: 60, placeholder: r.kind === "cast" ? "Lead — MAYA (F, 20s)" : "Gaffer", list: "crafts-list", oninput: (ev) => { r.title = ev.target.value; } });
+    const t = h("input", { value: r.title, maxlength: 60, placeholder: r.kind === "cast" ? "Lead — ELIZABETH (F, 20s)" : "Gaffer", list: "crafts-list", oninput: (ev) => { r.title = ev.target.value; } });
     const n = h("input", { value: r.notes || "", maxlength: 200, placeholder: "Details (optional)", oninput: (ev) => { r.notes = ev.target.value; } });
     return h("div", { class: "role-edit" }, k, t, n, h("button", { type: "button", class: "icon-btn sm", title: "Remove", onclick: () => { roles.splice(i, 1); drawRoles(); } }, icon("x")));
   }));
