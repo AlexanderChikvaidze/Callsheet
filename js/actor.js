@@ -21,8 +21,9 @@ export async function loadActor(uid, { fresh = false } = {}) {
 export const hasActorProfile = (a) => !!(a && (a.headshots?.length || a.ageMin || a.height || a.reel));
 
 // ── editor ────────────────────────────────────────────────────
-export async function actorEditor(me, { onSaved } = {}) {
-  const a = Object.assign({ headshots: [], languages: [], accents: [], skills: [], credits: [] }, await loadActor(me.id, { fresh: true }) || {});
+/** The actor details form. Used in its own window and inside sign-up. */
+export function actorForm(uid, initial = {}) {
+  const a = Object.assign({ headshots: [], languages: [], accents: [], skills: [], credits: [] }, initial || {});
   let shots = [...(a.headshots || [])];
   let busyShots = false;
 
@@ -31,9 +32,9 @@ export async function actorEditor(me, { onSaved } = {}) {
     grid.replaceChildren(
       ...shots.map((s, i) => h("div", { class: "hs-cell" },
         h("img", { src: s.url, alt: "" }),
-        i === 0 ? h("span", { class: "hs-main" }, "Main") : h("button", { class: "hs-star", title: "Make main headshot", onclick: () => { shots.unshift(shots.splice(i, 1)[0]); drawShots(); } }, "Make main"),
-        h("button", { class: "icon-btn sm hs-x", title: "Remove", onclick: () => { shots.splice(i, 1); drawShots(); } }, icon("x")))),
-      shots.length < MAX_HEADSHOTS ? h("button", { class: "hs-cell hs-add", onclick: addShots }, busyShots ? h("span", { class: "spin" }) : icon("plus"), h("span", {}, busyShots ? "Adding…" : "Add headshots")) : null);
+        i === 0 ? h("span", { class: "hs-main" }, "Main") : h("button", { type: "button", class: "hs-star", title: "Make main headshot", onclick: () => { shots.unshift(shots.splice(i, 1)[0]); drawShots(); } }, "Make main"),
+        h("button", { type: "button", class: "icon-btn sm hs-x", title: "Remove", onclick: () => { shots.splice(i, 1); drawShots(); } }, icon("x")))),
+      shots.length < MAX_HEADSHOTS ? h("button", { type: "button", class: "hs-cell hs-add", onclick: addShots }, busyShots ? h("span", { class: "spin" }) : icon("plus"), h("span", {}, busyShots ? "Adding…" : "Add headshots")) : null);
   };
   async function addShots() {
     const files = [...(await pickFiles("image/*"))].filter((f) => f.type.startsWith("image/")).slice(0, MAX_HEADSHOTS - shots.length);
@@ -44,7 +45,7 @@ export async function actorEditor(me, { onSaved } = {}) {
       const budget = Math.floor(780000 / MAX_HEADSHOTS);
       for (const f of files) {
         const c = await compressToBudget(f, budget, 1200);
-        shots.push({ url: await uploadFile(`actors/${me.id}/${Date.now()}.jpg`, c.blob), w: c.w, h: c.h });
+        shots.push({ url: await uploadFile(`actors/${uid}/${Date.now()}.jpg`, c.blob), w: c.w, h: c.h });
       }
     } catch (e) { fail(e); }
     busyShots = false; drawShots();
@@ -66,8 +67,8 @@ export async function actorEditor(me, { onSaved } = {}) {
   const drawCredits = () => credits.replaceChildren(
     ...creditRows.map((c, i) => h("div", { class: "cr-row" },
       inp(c, "title", "Film / show"), inp(c, "role", "Role"), inp(c, "year", "Year", 4),
-      h("button", { class: "icon-btn sm", title: "Remove", onclick: () => { creditRows.splice(i, 1); drawCredits(); } }, icon("x")))),
-    creditRows.length < 20 ? h("button", { class: "btn ghost sm", onclick: () => { creditRows.push({ title: "", role: "", year: "" }); drawCredits(); credits.querySelector(".cr-row:last-of-type input")?.focus(); } }, icon("plus"), "Add credit") : null);
+      h("button", { type: "button", class: "icon-btn sm", title: "Remove", onclick: () => { creditRows.splice(i, 1); drawCredits(); } }, icon("x")))),
+    creditRows.length < 20 ? h("button", { type: "button", class: "btn ghost sm", onclick: () => { creditRows.push({ title: "", role: "", year: "" }); drawCredits(); credits.querySelector(".cr-row:last-of-type input")?.focus(); } }, icon("plus"), "Add credit") : null);
   function inp(obj, key, ph, max = 60) {
     const el = h("input", { value: obj[key] || "", placeholder: ph, maxlength: max });
     el.addEventListener("input", () => { obj[key] = el.value; });
@@ -75,8 +76,18 @@ export async function actorEditor(me, { onSaved } = {}) {
   }
   drawCredits();
 
-  const save = h("button", { class: "btn primary", onclick: async () => {
-    if (busyShots) return toast("Wait for the photos to finish");
+  const el = h("div", { class: "stack actor-form" },
+    field(`Headshots (up to ${MAX_HEADSHOTS})`, grid, "The first one is your main headshot."),
+    h("div", { class: "grid3" },
+      field("Playing age", h("div", { class: "age-range" }, ageMin, h("span", {}, "to"), ageMax)),
+      field("Height", height), field("Gender", gender)),
+    h("div", { class: "grid2" }, field("Union", union), field("Representation", rep)),
+    field("Languages", languages.el), field("Accents", accents.el), field("Skills", skills.el),
+    field("Acting reel", reel, VIDEO_HINT),
+    field("Credits", credits));
+
+  async function save() {
+    if (busyShots) throw new Error("Wait for the photos to finish.");
     const lo = Math.round(+ageMin.value) || null, hi = Math.round(+ageMax.value) || null;
     const data = {
       headshots: shots, ageMin: lo && hi ? Math.min(lo, hi) : lo, ageMax: lo && hi ? Math.max(lo, hi) : hi,
@@ -86,34 +97,32 @@ export async function actorEditor(me, { onSaved } = {}) {
       credits: creditRows.map((c) => ({ title: (c.title || "").trim(), role: (c.role || "").trim(), year: (c.year || "").trim() })).filter((c) => c.title),
       updatedAt: serverTimestamp(),
     };
-    busy(save, true, "Saving…");
-    try {
-      await setDoc(doc(db, "actors", me.id), data);
-      cache.set(me.id, data);
-      m.close(); toast("Actor profile saved"); onSaved?.(data);
-    } catch (e) {
-      busy(save, false);
-      fail(/longer than|exceeds|size/i.test(e.message || "") ? new Error("Too much photo data. Remove a headshot or two and try again.") : e);
-    }
-  } }, "Save");
+    try { await setDoc(doc(db, "actors", uid), data); }
+    catch (e) { throw /longer than|exceeds|size/i.test(e.message || "") ? new Error("Too much photo data. Remove a headshot or two and try again.") : e; }
+    cache.set(uid, data);
+    return data;
+  }
+  return { el, save, isEmpty: () => !shots.length && !ageMin.value && !ageMax.value && !height.value.trim() && !reel.value.trim() };
+}
 
+export async function actorEditor(me, { onSaved, intro } = {}) {
+  const a = await loadActor(me.id, { fresh: true });
+  const form = actorForm(me.id, a);
+  const save = h("button", { class: "btn primary", onclick: async () => {
+    busy(save, true, "Saving…");
+    try { const data = await form.save(); m.close(); toast("Actor profile saved"); onSaved?.(data); }
+    catch (e) { busy(save, false); fail(e); }
+  } }, "Save");
   const m = modal({
     title: "Actor profile", cls: "wide actor-edit",
     body: h("div", { class: "stack" },
-      h("p", { class: "muted small" }, "Shown on your profile under Casting, and next to your self-tape when you apply for a role."),
-      field(`Headshots (up to ${MAX_HEADSHOTS})`, grid, "The first one is your main headshot."),
-      h("div", { class: "grid3" },
-        field("Playing age", h("div", { class: "age-range" }, ageMin, h("span", {}, "to"), ageMax)),
-        field("Height", height), field("Gender", gender)),
-      h("div", { class: "grid2" }, field("Union", union), field("Representation", rep)),
-      field("Languages", languages.el), field("Accents", accents.el), field("Skills", skills.el),
-      field("Acting reel", reel, VIDEO_HINT),
-      field("Credits", credits)),
+      h("p", { class: "muted small" }, intro || "Shown on your profile under Casting, and next to your self-tape when you apply for a role."),
+      form.el),
     actions: [
       hasActorProfile(a) ? h("button", { class: "btn ghost danger-t", onclick: async () => {
         if (!(await confirmBox("Remove your actor profile? Your headshots and details will be deleted."))) return;
         await deleteDoc(doc(db, "actors", me.id)).catch(fail); cache.set(me.id, null); m.close(); onSaved?.(null);
-      } }, "Remove") : h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"),
+      } }, "Remove") : h("button", { class: "btn ghost", onclick: () => m.close() }, intro ? "Later" : "Cancel"),
       save],
   });
 }
