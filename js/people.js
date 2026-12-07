@@ -294,6 +294,7 @@ export async function openProfileCard(uid) {
     ),
     actions: [
       h("a", { class: "btn ghost", href: `#/u/${p.handle}`, onclick: () => m.close() }, "Full profile"),
+      p.id !== me?.id ? (await import("./spotlight.js")).spotlightButton(p, { compact: true }) : null,
       p.id !== me?.id ? h("button", { class: "btn primary", onclick: () => { m.close(); openDM(p); } }, icon("chat"), "Message") : null,
     ],
   });
