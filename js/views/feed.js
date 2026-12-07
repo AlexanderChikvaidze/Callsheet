@@ -15,6 +15,7 @@ export function renderFeed(view, ctx) {
   const list = h("div", { class: "posts" }, skeleton("post", 2));
   view.append(
     h("header", { class: "view-head" }, h("div", { class: "row between" }, h("h1", {}, "Feed"),
+      h("a", { class: "icon-btn only-mobile feed-screen", href: "#/screening", title: "Screening" }, icon("film")),
       h("button", { class: "icon-btn only-mobile feed-bell", title: "Notifications", onclick: async () => (await import("../app.js")).openNotifications() },
         icon("bell"), h("span", { class: "badge nb", hidden: !(state.notifs || []).some((n) => !n.read) }, (state.notifs || []).filter((n) => !n.read).length)))),
     h("div", { class: "feed-grid" }, h("div", { class: "feed-col" }, installSlot, composer(ctx), list)),
