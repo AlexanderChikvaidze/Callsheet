@@ -46,7 +46,7 @@ export async function renderProfile(view, ctx, handle) {
         h("div", { class: "row gap prof-actions" },
           me ? [
             h("button", { class: "btn", onclick: () => editProfileModal(ctx.me) }, icon("edit"), "Edit profile"),
-            h("button", { class: "btn ghost", onclick: () => signOut(auth) }, icon("logout"), "Sign out"),
+            h("button", { class: "btn ghost", onclick: async () => { try { await (await import("../push.js")).pushSignOut(); } catch {} signOut(auth); } }, icon("logout"), "Sign out"),
           ] : [
             h("button", { class: "btn primary", onclick: () => openDM(u) }, icon("chat"), "Message"),
             spotlightButton(u),
