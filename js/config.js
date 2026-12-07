@@ -25,8 +25,8 @@ export const FOUNDERS = ["FcSsT0OuP5bYyudX2FEqbl2Ex502"];
 // Phone notifications (free). Leave as is until you've done the setup steps:
 //   workerUrl = your Cloudflare Worker address,  vapidKey = Firebase → Project settings → Cloud Messaging → Web Push certificates → Key pair
 export const PUSH = {
-  workerUrl: "PASTE_WORKER_URL",
-  vapidKey: "PASTE_VAPID_KEY",
+  workerUrl: "https://project-push.vfx-796.workers.dev",
+  vapidKey: "BBqioBSh9iepb3z9cKM2KseNf6vwmnUqYFTTkFwNRcxg8a7_l8WJTaOxjV7OtnyWU4C36eB0NuF6imFi6w959ys",
 };
 
 export const SITE = {
