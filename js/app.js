@@ -51,7 +51,7 @@ export function start(el) {
       if (!snap.exists()) { teardownShell(); state.profile = null; renderOnboarding(root, user); return; }
       state.profile = { id: snap.id, ...snap.data() };
       primeUser(state.profile);
-      if (!shell) mountShell(); else refreshMe();
+      if (!shell) { mountShell(); import("./push.js").then((p) => p.initPush()).catch(() => {}); } else refreshMe();
     }, (e) => {
       console.error(e);
       root.replaceChildren(h("div", { class: "center-screen" }, h("div", { class: "card narrow" }, h("div", { class: "card-pad" },
@@ -266,16 +266,21 @@ function notifHref(n) {
 }
 export function openNotifications() {
   const list = state.notifs || [];
+  const promo = h("div", {});
+  import("./push.js").then((p) => { const c = p.pushPromo(); if (c) promo.replaceChildren(c); }).catch(() => {});
   const m = modal({
     title: "Notifications",
-    body: list.length
+    body: h("div", {}, promo, list.length
       ? h("div", { class: "notifs" }, list.map((n) => h("a", { class: `notif ${n.read ? "" : "unread"}`, href: notifHref(n), onclick: () => m.close() },
           avatar({ name: n.fromName, photo: n.fromPhoto, id: n.fromId }, 34),
           h("div", { class: "notif-text" }, notifText(n)),
           h("span", { class: "mono dim" }, ago(n.createdAt)),
         )))
-      : empty("No notifications yet", "Applications, acceptances and comments will show up here."),
-    actions: list.some((n) => !n.read) ? [h("button", { class: "btn ghost", onclick: markAllRead }, icon("check"), "Mark all read")] : [],
+      : empty("No notifications yet", "Applications, acceptances and comments will show up here.")),
+    actions: [
+      h("button", { class: "btn ghost", onclick: async () => { m.close(); (await import("./push.js")).pushSettingsModal(); } }, icon("bell"), "Settings"),
+      ...(list.some((n) => !n.read) ? [h("button", { class: "btn ghost", onclick: markAllRead }, icon("check"), "Mark all read")] : []),
+    ],
   });
   async function markAllRead() {
     const b = writeBatch(db);
