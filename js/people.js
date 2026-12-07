@@ -134,6 +134,7 @@ export function editProfileModal(me) {
     body: h("div", {}, form.el,
       h("div", { class: "row between profile-extras" },
         h("button", { class: "btn sm", onclick: async () => { m.close(); (await import("./actor.js")).actorEditor(me); } }, icon("user"), "Actor profile"),
+        h("button", { class: "btn sm", onclick: async () => { m.close(); (await import("./push.js")).pushSettingsModal(); } }, icon("bell"), "Notifications"),
         h("button", { class: "linkish", onclick: async () => { m.close(); (await import("./tour.js")).startTour({ replay: true }); } }, "Show tour again"),
         h("button", { class: "linkish danger-t delete-acc", onclick: () => { m.close(); deleteAccountModal(me); } }, "Delete account"))),
     actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save],
@@ -218,6 +219,7 @@ async function wipeUserData(me) {
   (me.applied || []).forEach((pid) => del(doc(db, "projects", pid, "applications", uid)));
   notifs.forEach((d) => del(d.ref));
   tools.forEach((d) => del(d.ref));
+  try { (await getDocs(collection(db, "users", uid, "pushTokens"))).forEach((d) => del(d.ref)); } catch {}
   try { (await (await import("./views/screening.js")).myFilmRefs(uid)).forEach((r) => del(r)); } catch {}
   del(doc(db, "actors", uid));
   
@@ -320,5 +322,6 @@ export function notify(toUid, data) {
   if (!me || toUid === me.id) return;
   return addDoc(collection(db, "users", toUid, "notifications"), {
     ...data, fromId: me.id, fromName: me.name, fromPhoto: me.photo || null, read: false, createdAt: serverTimestamp(),
-  }).catch((e) => console.warn("notify failed", e));
+  }).then((r) => { import("./push.js").then((p) => p.pushPing({ type: "notif", uid: toUid, nid: r.id })).catch(() => {}); return r; })
+    .catch((e) => console.warn("notify failed", e));
 }
