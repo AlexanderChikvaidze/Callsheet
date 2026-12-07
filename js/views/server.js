@@ -8,7 +8,7 @@ import { mountChat } from "../chat.js";
 import { getUser, openProfileCard, refreshAvatars } from "../people.js";
 import { joinServer } from "./servers.js";
 import { navigate } from "../state.js";
-import { SITE, CRAFTS } from "../config.js";
+import { SITE, CRAFTS, FOUNDERS } from "../config.js";
 
 export function renderServer(view, ctx, sid, cid) {
   view.classList.add("server-view");
@@ -65,7 +65,7 @@ export function renderServer(view, ctx, sid, cid) {
     const chatOpts = {
       col: collection(db, "servers", sid, "channels", cid, "messages"),
       filesCol: collection(db, "servers", sid, "channels", cid, "files"),
-      placeholder: `Message #${ch?.name || ""}`, canPost: isMember(), lockedBar, canModerate: isOwner(),
+      placeholder: `Message #${ch?.name || ""}`, canPost: isMember(), lockedBar, canModerate: isOwner() || FOUNDERS.includes(ctx.uid),
       emptyTitle: `Welcome to #${ch?.name || ""}`, roleOf,
     };
     if (ch?.name !== "scheduling") { chatHostEl = pane; mountChat(pane, ctx, { ...chatOpts, head }); return; }
