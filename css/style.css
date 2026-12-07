@@ -1821,3 +1821,11 @@ button.sa-char:hover { background: var(--panel2); }
   .feed-tabs { align-self: stretch; }
   .feed-tabs .chip { flex: 1; }
 }
+
+/* powered by TRELIAZORI */
+.powered { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 500; color: var(--dimmer); letter-spacing: .02em; transition: color .2s ease; }
+.powered b { color: var(--dim); font-weight: 800; letter-spacing: .2em; transition: color .2s ease; }
+.powered:hover, .powered:hover b { color: var(--text); }
+.poster .powered { margin-top: 36px; }
+.rail-powered { padding: 10px 12px 4px; font-size: 11px; white-space: nowrap; }
+.rail-powered b { font-size: 11px; }
