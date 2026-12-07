@@ -84,10 +84,13 @@ export function renderDMs(view, ctx, id) {
       seenAt: () => (state.dms || []).find((x) => x.id === id)?.read?.[o.id],
       emptyEl: h("div", { class: "dm-hello" }, avatar(o, 88), h("h3", {}, o.name), h("div", { class: "dim" }, `@${o.handle || ""}`),
         h("a", { class: "btn sm", href: `#/u/${o.handle}` }, "View profile")),
-      onSent: (m) => updateDoc(ref, {
-        lastMessage: (m.text || (m.file ? `Sent ${m.file.name}` : "Sent a photo")).slice(0, 120), lastSender: ctx.uid,
-        updatedAt: serverTimestamp(), [`read.${ctx.uid}`]: serverTimestamp(),
-      }).catch(fail),
+      onSent: (m, sent) => {
+        if (sent?.id) import("../push.js").then((p) => p.pushPing({ type: "dm", did: id, mid: sent.id })).catch(() => {});
+        return updateDoc(ref, {
+          lastMessage: (m.text || (m.file ? `Sent ${m.file.name}` : "Sent a photo")).slice(0, 120), lastSender: ctx.uid,
+          updatedAt: serverTimestamp(), [`read.${ctx.uid}`]: serverTimestamp(),
+        }).catch(fail);
+      },
     });
     // Mark read whenever a new message arrives while open
     const onChange = () => { const cur = (state.dms || []).find((x) => x.id === id); if (cur && isUnread(cur, ctx.uid)) markRead(); pane.redrawChat?.(); };
