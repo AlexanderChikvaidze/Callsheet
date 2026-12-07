@@ -2121,3 +2121,14 @@ a.credit:hover { background: var(--panel2); }
 .credit.linked { flex-direction: row; align-items: center; gap: 10px; }
 .credit.linked span { display: flex; flex-direction: column; min-width: 0; }
 @media (max-width: 760px) { .credit-year { grid-template-columns: 1fr; gap: 6px; } .cy { padding-top: 0; font-size: 18px; } }
+
+/* ── Push notifications ─────────────────────────────────────── */
+.push-status { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--panel2); }
+.push-line { color: var(--text); line-height: 1.45; }
+.push-line svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--ok); }
+.push-toggles { display: flex; flex-direction: column; }
+.push-promo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 14px; background: linear-gradient(135deg, rgba(10,132,255,.16), rgba(10,132,255,.05)); border: 1px solid rgba(10,132,255,.25); }
+.push-promo .grow { flex: 1; min-width: 0; }
+.push-promo-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(10,132,255,.22); color: #fff; }
+.push-promo-ic svg { width: 18px; height: 18px; }
+@media (max-width: 760px) { .push-promo { flex-wrap: wrap; } .push-promo .grow { flex-basis: calc(100% - 90px); } }
