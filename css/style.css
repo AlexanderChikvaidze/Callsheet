@@ -2010,3 +2010,13 @@ a.credit:hover { background: var(--panel2); }
   .fp-poster { width: 160px; }
   .poster-play { opacity: .9; transform: scale(.8); }
 }
+
+/* sign-up steps (actors get a second step) */
+.steps { display: flex; gap: 6px; margin-bottom: 14px; }
+.steps i { width: 34px; height: 5px; border-radius: 3px; background: var(--line2); transition: background-color .3s ease, width .4s var(--spring); }
+.steps i.on { background: var(--accent); width: 54px; } .steps i.done { background: var(--ok); }
+.step-in { animation: stepIn .45s var(--ease-out) both; }
+@keyframes stepIn { from { opacity: 0; transform: translateX(24px); } }
+.back-step { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.back-step .ic { width: 16px; height: 16px; }
+.onboard .actor-form { margin: 8px 0 4px; }
