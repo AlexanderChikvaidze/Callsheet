@@ -4,6 +4,7 @@ import {
   updateDoc, writeBatch,
 } from "./fb.js";
 import { h, icon, avatar, initials, colorFor, modal, ago, empty, toDate } from "./ui.js";
+import { FOUNDERS } from "./config.js";
 import { state, navigate } from "./state.js";
 import { renderAuth, renderVerify, renderOnboarding, domainAllowed } from "./auth.js";
 import { primeUser } from "./people.js";
@@ -42,6 +43,9 @@ export function start(el) {
       const t = await user.getIdTokenResult();
       if (user.emailVerified && !t.claims.email_verified) await user.getIdToken(true);
     } catch (e) { console.warn(e); }
+    // banned accounts get a suspended screen (the rules also block everything they'd create)
+    const admin = await import("./admin.js");
+    if (await admin.isBanned(user.uid)) { teardownShell(); admin.renderSuspended(root, () => signOut(auth)); return; }
     profileUnsub = onSnapshot(doc(db, "users", user.uid), (snap) => {
       if (state.deleting) return; // account is being deleted — don't flash the sign-up screen
       if (!snap.exists()) { teardownShell(); state.profile = null; renderOnboarding(root, user); return; }
@@ -92,6 +96,7 @@ function mountShell() {
     h("button", { class: "rail-btn", title: "Notifications", "aria-label": "Notifications", onclick: openNotifications }, h("span", { class: "rail-ic" }, icon("bell"), notifBadge), h("span", { class: "rail-label" }, "Notifications")),
     railBtn("servers", "Servers", "servers"),
     railBtn("tools", "Tools", "tools"),
+    FOUNDERS.includes(state.profile?.id) ? railBtn("admin", "Admin", "lock") : null,
     h("div", { class: "rail-rule" }),
     h("div", { class: "rail-section rail-label" }, "Your servers"),
     railServers,
@@ -174,7 +179,7 @@ function serverTile(s) {
 
 function markActive() {
   const p = (location.hash.slice(2) || "feed").split("/");
-  const key = p[0] === "s" ? `s/${p[1]}` : (p[0] === "join" || p[0] === "cs") ? "servers" : p[0];
+  const key = p[0] === "s" ? `s/${p[1]}` : (p[0] === "join" || p[0] === "cs") ? "servers" : p[0] === "shoots" ? "board" : p[0];
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === key));
   // slide the sidebar highlight to the active item
   const hl = document.querySelector(".rail-hl");
@@ -224,6 +229,8 @@ async function route() {
       case "people": (await import("./views/directory.js")).renderDirectory(view, ctx); break;
       case "tools": (await import("./views/tools.js")).renderTools(view, ctx, parts.slice(1)); break;
       case "screening": (await import("./views/screening.js")).renderScreening(view, ctx, parts.slice(1)); break;
+      case "admin": (await import("./admin.js")).renderAdmin(view, ctx); break;
+      case "shoots": (await import("./views/shoots.js")).renderShoots(view, ctx); break;
       case "cs": (await import("./views/tool-callsheet.js")).renderSharedCallsheet(view, ctx, parts[1], parts[2]); break;
       default: navigate("/feed");
     }
@@ -243,6 +250,7 @@ function notifText(n) {
     case "comment": return [h("b", {}, n.fromName), " commented: ", h("span", { class: "dim" }, `“${n.text}”`)];
     case "server": return [h("b", {}, n.fromName), " added you to ", h("b", {}, n.serverName)];
     case "spotlight": return [h("b", {}, n.fromName), " put you in their spotlight"];
+    case "credit": return [h("b", {}, n.fromName), " credited you as ", h("b", {}, n.role || "crew"), " on ", h("b", {}, n.projectTitle || "a project")];
     case "callsheet": return [h("b", {}, n.fromName), " sent the call sheet for ", h("b", {}, n.serverName || "your project"), n.dayLabel ? ` — ${n.dayLabel}` : ""];
     default: return [h("b", {}, n.fromName), " ", n.text || ""];
   }
