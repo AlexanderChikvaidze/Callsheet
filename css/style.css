@@ -1788,3 +1788,36 @@ button.sa-char:hover { background: var(--panel2); }
   .chat-head:has(.pane-tabs) > h2, .chat-head:has(.pane-tabs) > .ic.dim { display: none; }
   .chat-head:has(.pane-tabs) .pane-tabs { margin: 0 auto; }
 }
+
+/* ── Spotlight ─────────────────────────────────────────── */
+.spot-btn { position: relative; isolation: isolate; transition: background-color .3s ease, color .3s ease, box-shadow .3s ease; }
+.spot-btn .spot-ic { display: inline-grid; place-items: center; }
+.spot-btn .ic { transition: transform .4s var(--spring); }
+.spot-btn.on { background: rgba(255, 214, 10, .16); color: #ffd60a; box-shadow: inset 0 0 0 1px rgba(255, 214, 10, .35); }
+.spot-btn.on:hover { background: rgba(255, 214, 10, .22); }
+.spot-btn.on .ic { filter: drop-shadow(0 0 6px rgba(255, 214, 10, .7)); }
+.spot-btn::before { content: ""; position: absolute; inset: -40% -10%; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 10, .55), transparent 65%); }
+.spot-btn.spot-pop::before { animation: spotBeam .9s var(--ease-out); }
+.spot-btn.spot-pop .ic { animation: spotSwing .7s var(--spring); }
+@keyframes spotBeam { 0% { opacity: 0; transform: scaleY(.3); transform-origin: top; } 30% { opacity: 1; } 100% { opacity: 0; transform: scaleY(1.2); } }
+@keyframes spotSwing { 0% { transform: rotate(-25deg) scale(.8); } 60% { transform: rotate(8deg) scale(1.15); } 100% { transform: none; } }
+.spot-stats { display: flex; gap: 18px; flex-wrap: wrap; margin: 2px 0 4px; min-height: 22px; }
+.spot-stat { border: 0; background: none; padding: 0; color: var(--dim); font-size: 14.5px; transition: color .2s ease; }
+.spot-stat b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.spot-stat:hover { color: var(--text); }
+.spot-list { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
+.spot-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.spot-who { flex: 1; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 6px; border-radius: 12px; text-align: left; min-width: 0; }
+.spot-who:hover { background: var(--hover); }
+.spot-who span { display: flex; flex-direction: column; min-width: 0; }
+.spot-who small { color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spot-row .spot-btn { padding: 7px 12px; font-size: 13px; flex: none; }
+.feed-tabs { align-self: flex-start; margin: 4px 0 14px; }
+.prof-actions { flex-wrap: wrap; }
+.card-modal .modal-actions .spot-btn > span:last-child { white-space: nowrap; }
+@media (max-width: 760px) {
+  .card-modal .modal-actions { flex-wrap: wrap; }
+  .feed-tabs { align-self: stretch; }
+  .feed-tabs .chip { flex: 1; }
+}
