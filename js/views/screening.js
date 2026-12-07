@@ -5,6 +5,8 @@ import { parseVideo, thumbFor, cinema, videoThumb, providerName, VIDEO_HINT } fr
 import { navigate, state } from "../state.js";
 import { refreshAvatars } from "../people.js";
 import { CRAFTS } from "../config.js";
+import { adminDelete } from "../admin.js";
+import { projectCredits } from "../credits.js";
 
 const GENRES = ["Drama", "Comedy", "Thriller", "Horror", "Sci-Fi", "Action", "Romance", "Documentary", "Experimental", "Animation", "Music Video"];
 const fmtRuntime = (m) => m ? (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + "m" : ""}`.trim() : `${m} min`) : "";
@@ -100,9 +102,10 @@ function filmPage(view, ctx, id) {
                 mine ? h("button", { class: "icon-btn glass", title: "Delete", onclick: async () => {
                   if (!(await confirmBox(`Remove “${f.title}” from the Screening room?`, "Remove"))) return;
                   await deleteDoc(doc(db, "films", f.id)).catch(fail); navigate("/screening");
-                } }, icon("trash")) : null),
+                } }, icon("trash")) : adminDelete("film", doc(db, "films", f.id), { after: () => navigate("/screening") })),
               h("div", { class: "fp-by" }, "Screened by ", h("a", { href: f.owner?.handle ? `#/u/${f.owner.handle}` : "#/screening" }, avatar({ ...f.owner, id: f.ownerId }, 22), h("b", {}, f.owner?.name || "Someone")), founderMark(f.ownerId)),
               v ? h("div", { class: "dim small" }, `Plays from ${providerName(v)}`) : null)))),
+      f.projectId ? h("div", { class: "pad-x fp-credits" }, projectCredits(f.projectId, ctx, { title: "Cast & crew" })) : null,
       f.credits?.length ? h("section", { class: "pad-x fp-credits" }, h("h2", { class: "sec-h" }, "Credits"),
         h("div", { class: "credit-grid" }, f.credits.map((c) => {
           const handle = (c.handle || "").replace(/^@/, "").trim();
@@ -155,6 +158,11 @@ export function filmModal(ctx, f = null) {
   }
   drawCredits();
   if (!document.getElementById("crafts-list")) document.body.append(h("datalist", { id: "crafts-list" }, CRAFTS.map((c) => h("option", { value: c }))));
+  const projSel = h("select", {}, h("option", { value: "" }, "Not linked"));
+  getDocs(query(collection(db, "projects"), where("ownerId", "==", me.id))).then((s) => {
+    s.docs.forEach((d) => projSel.append(h("option", { value: d.id }, d.data().title)));
+    projSel.value = f?.projectId || "";
+  }).catch(() => {});
   const laurels = h("textarea", { rows: 2, maxlength: 600, placeholder: "One per line, e.g. Official Selection — Brooklyn Film Festival 2026" });
   laurels.value = (f?.laurels || []).join("\n");
 
@@ -178,6 +186,7 @@ export function filmModal(ctx, f = null) {
         video: { provider: v.provider, id: v.id, hash: v.hash || "", url: v.url }, poster: poster || null, thumb: (await thumbFor(v)) || null,
         credits: credits.map((c) => ({ role: (c.role || "").trim(), name: (c.name || "").trim(), handle: (c.handle || "").replace(/^@/, "").trim().toLowerCase() })).filter((c) => c.role || c.name),
         laurels: laurels.value.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12),
+        projectId: projSel.value || null,
         updatedAt: serverTimestamp(),
       };
       if (f) { await updateDoc(doc(db, "films", f.id), data); m.close(); toast("Saved"); }
@@ -197,7 +206,8 @@ export function filmModal(ctx, f = null) {
       h("div", { class: "grid3" }, field("Year", year), field("Runtime (minutes)", runtime), field("Genre", genre)),
       field("Poster", posterBox),
       field("Credits", crEl, "Add an @handle to link someone's PROJECT profile."),
-      field("Festivals & awards", laurels)),
+      field("Festivals & awards", laurels),
+      field("Made on PROJECT?", projSel, "Link the project and everyone credited on it shows up on the film page.")),
     actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), save],
   });
   setTimeout(() => (f ? title : link).focus(), 60);
