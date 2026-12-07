@@ -6,6 +6,8 @@ const newest = (a, b) => toDate(b.createdAt) - toDate(a.createdAt);
 import { editProfileModal, linkRow, metaLine, userMenu } from "../people.js";
 import { openDM } from "./dms.js";
 import { spotlightButton, spotlightStats } from "../spotlight.js";
+import { castingSection, hasActorProfile, actorEditor } from "../actor.js";
+import { filmGrid } from "./screening.js";
 
 export async function renderProfile(view, ctx, handle) {
   view.classList.add("pad-view", "profile-view");
@@ -21,12 +23,14 @@ export async function renderProfile(view, ctx, handle) {
   const tabs = h("div", { class: "tabs line" });
   const body = h("div", { class: "prof-body" });
   view.append(head, tabs, body);
-  let posts = [], projects = [], tab = "posts";
+  let posts = [], projects = [], films = [], actor = null, user = null, tab = "posts";
 
   ctx.track(onSnapshot(doc(db, "users", uid), (s) => {
     if (!s.exists()) return;
     const u = { id: s.id, ...s.data() };
+    user = u;
     const me = u.id === ctx.uid;
+    drawTabs();
     head.replaceChildren(
       h("div", { class: "prof-frame" }, avatar(u, 120)),
       h("div", { class: "prof-info" },
@@ -51,13 +55,30 @@ export async function renderProfile(view, ctx, handle) {
     );
   }));
 
-  const drawTabs = () => tabs.replaceChildren(
-    h("button", { class: `tab ${tab === "posts" ? "on" : ""}`, onclick: () => { tab = "posts"; drawTabs(); draw(); } }, "Posts ", h("span", { class: "mono dim" }, posts.length)),
-    h("button", { class: `tab ${tab === "projects" ? "on" : ""}`, onclick: () => { tab = "projects"; drawTabs(); draw(); } }, "Projects ", h("span", { class: "mono dim" }, projects.length)),
-  );
+  const isMe = uid === ctx.uid;
+  const showCasting = () => hasActorProfile(actor) || (isMe && (user?.crafts || []).includes("Actor"));
+  const tabBtn = (key, label, n) => h("button", { class: `tab ${tab === key ? "on" : ""}`, onclick: () => { tab = key; drawTabs(); draw(); } }, label, n != null ? h("span", { class: "mono dim" }, " " + n) : null);
+  const drawTabs = () => {
+    if (tab === "casting" && !showCasting()) tab = "posts";
+    tabs.replaceChildren(...[
+      showCasting() ? tabBtn("casting", "Casting") : null,
+      tabBtn("posts", "Posts", posts.length),
+      tabBtn("projects", "Projects", projects.length),
+      films.length || isMe ? tabBtn("films", "Films", films.length) : null,
+    ].filter(Boolean));
+  };
   drawTabs();
 
   function draw() {
+    if (tab === "casting") {
+      body.replaceChildren(castingSection(user || { id: uid }, actor, { isMe, onEdit: () => actorEditor(ctx.me) }));
+      return;
+    }
+    if (tab === "films") {
+      body.replaceChildren(films.length ? filmGrid(films) : empty(isMe ? "Screen your first film" : "No films yet", isMe ? "Add a finished film from YouTube or Vimeo to the Screening room." : "",
+        isMe ? h("a", { class: "btn primary", href: "#/screening/new" }, icon("plus"), "Submit a film") : null));
+      return;
+    }
     if (tab === "posts") {
       body.replaceChildren(posts.length
         ? h("div", { class: "contact-sheet" }, posts.map((p, i) => h("div", { class: `cs-cell ${(p.images?.[0] || p.image) ? "" : "txt"}`, title: p.text || "" },
@@ -79,6 +100,17 @@ export async function renderProfile(view, ctx, handle) {
     posts = s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).sort(newest);
     drawTabs(); draw();
   }, (e) => body.replaceChildren(errorBox(e))));
+  ctx.track(onSnapshot(doc(db, "actors", uid), (s) => {
+    const first = actor === null && !s.exists();
+    actor = s.exists() ? s.data() : null;
+    // open on Casting for actors
+    if (hasActorProfile(actor) && tab === "posts" && !posts.length) tab = "casting";
+    drawTabs(); if (tab === "casting" || !first) draw();
+  }, () => {}));
+  ctx.track(onSnapshot(query(collection(db, "films"), where("ownerId", "==", uid), limit(100)), (s) => {
+    films = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort(newest);
+    drawTabs(); if (tab === "films") draw();
+  }, () => {}));
   ctx.track(onSnapshot(query(collection(db, "projects"), where("ownerId", "==", uid), limit(100)), (s) => {
     projects = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort(newest);
     drawTabs(); if (tab === "projects") draw();
