@@ -129,19 +129,55 @@ export function renderVerify(root, user) {
 export function renderOnboarding(root, user) {
   const suggested = (user.email || "").split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20);
   const form = profileForm({ name: user.displayName || "", photo: user.photoURL || null, handle: suggested.length >= 3 ? suggested : "" });
-  const err = h("div", { class: "form-err" });
-  const go = h("button", { class: "btn primary", onclick: async () => {
+  let actorForm = null;
+  const card = h("div", { class: "card wide onboard" });
+  root.replaceChildren(h("div", { class: "center-screen scroll" }, card));
+
+  // saving the profile is what lets you into the app, so it happens last
+  const finish = async (btn, err, withActor) => {
     err.textContent = "";
-    busy(go, true, "Saving…");
-    try { await saveProfile(user.uid, form, null); /* app.js picks up the new profile */ }
-    catch (e) { err.textContent = friendlyError(e); busy(go, false); }
-  } }, "Continue");
-  root.replaceChildren(h("div", { class: "center-screen scroll" }, h("div", { class: "card wide" },
-    h("div", { class: "card-pad" },
+    busy(btn, true, "Saving…");
+    try {
+      if (withActor && actorForm && !actorForm.isEmpty()) await actorForm.save();
+      await saveProfile(user.uid, form, null);   /* app.js picks up the new profile */
+    } catch (e) { err.textContent = friendlyError(e); busy(btn, false); }
+  };
+
+  function stepProfile() {
+    const err = h("div", { class: "form-err" });
+    const go = h("button", { class: "btn primary", onclick: async () => {
+      err.textContent = "";
+      try { form.values(); } catch (e) { err.textContent = e.message; return; }
+      if (form.isActor()) stepActor(); else finish(go, err, false);
+    } });
+    const label = () => go.replaceChildren(form.isActor() ? "Next: actor profile" : "Continue");
+    form.onCraftsChange(label); label();
+    card.replaceChildren(h("div", { class: "card-pad step-in" },
+      h("div", { class: "steps", hidden: !form.isActor() }, h("i", { class: "on" }), h("i")),
       h("h2", { class: "big" }, "Set up your profile"),
       h("p", { class: "muted" }, "This is how other filmmakers find you for their projects."),
       form.el, err,
-      h("div", { class: "row gap end" }, h("button", { class: "btn ghost", onclick: () => signOut(auth) }, "Sign out"), go),
-    ),
-  )));
+      h("div", { class: "row gap end" }, h("button", { class: "btn ghost", onclick: () => signOut(auth) }, "Sign out"), go)));
+    form.onCraftsChange(() => { const st = card.querySelector(".steps"); if (st) st.hidden = !form.isActor(); });
+  }
+
+  async function stepActor() {
+    if (!actorForm) {
+      const { actorForm: make } = await import("./actor.js");
+      actorForm = make(user.uid, {});
+    }
+    const err = h("div", { class: "form-err" });
+    const done = h("button", { class: "btn primary", onclick: () => finish(done, err, true) }, "Finish");
+    const skip = h("button", { class: "btn ghost", onclick: () => finish(skip, err, false) }, "Skip for now");
+    card.replaceChildren(h("div", { class: "card-pad step-in" },
+      h("div", { class: "steps" }, h("i", { class: "done" }), h("i", { class: "on" })),
+      h("button", { class: "linkish back-step", onclick: stepProfile }, icon("back"), "Back"),
+      h("h2", { class: "big" }, "Your actor profile"),
+      h("p", { class: "muted" }, "Headshots and casting details. Directors see them on your profile and next to your self-tapes. You can change all of this later."),
+      actorForm.el, err,
+      h("div", { class: "row gap end" }, skip, done)));
+    requestAnimationFrame(() => { card.scrollIntoView({ block: "start" }); card.closest(".scroll")?.scrollTo({ top: 0 }); window.scrollTo(0, 0); });
+  }
+
+  stepProfile();
 }
