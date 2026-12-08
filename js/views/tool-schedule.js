@@ -40,7 +40,7 @@ export async function renderSchedule(view, ctx, args = []) {
   } catch (e) { list.replaceChildren(errorBox(e)); }
 
   function newModal() {
-    const title = h("input", { placeholder: "Night Shift", maxlength: 80 });
+    const title = h("input", { placeholder: "Working Title", maxlength: 80 });
     const start = h("input", { type: "date", value: todayISO() });
     const go = h("button", { class: "btn primary", onclick: async () => {
       busy(go, true, "Creating…");
