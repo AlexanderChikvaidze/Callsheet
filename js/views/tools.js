@@ -3,6 +3,7 @@ import { h, icon } from "../ui.js";
 
 const TOOLS = [
   { key: "schedule", title: "Schedule", text: "A stripboard for your shoot: drag scenes into order, add day breaks, cast and Day out of Days. No server needed.", icon: "calendar", tint: "#ff375f", mod: "./tool-schedule.js", fn: "renderSchedule" },
+  { key: "tracker", title: "Production Tracker", text: "Shots, assets, tasks, versions and notes, like ShotGrid. Runs on your computer and saves as a .treli file.", icon: "film", tint: "#64d2ff", mod: "./tool-tracker.js", fn: "renderTracker" },
   { key: "sun", title: "Sun & Weather", text: "Golden hour, blue hour, where the sun is and the hourly forecast for any location and date.", icon: "sun", tint: "#ff9f0a", mod: "./tool-sun.js", fn: "renderSun" },
   { key: "callsheet", title: "Call Sheet", text: "Build a real call sheet in minutes. Pull scenes and cast from a schedule, crew from your project server, and send it out.", icon: "clock", tint: "#0a84ff", mod: "./tool-callsheet.js", fn: "renderCallsheet" },
   { key: "script", title: "Script Analyzer", text: "Drop in a PDF, Final Draft or Fountain script. Get scenes, page eighths, characters, locations and runtime.", icon: "script", tint: "#bf5af2", mod: "./tool-script.js", fn: "renderScript" },
