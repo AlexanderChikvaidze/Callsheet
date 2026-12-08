@@ -2150,3 +2150,10 @@ a.credit:hover { background: var(--panel2); }
 @media (max-width: 760px) {
   .push-ask { left: 12px; right: 12px; width: auto; max-width: none; bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
+
+/* ── Schedule tool (stripboard without a server) ─────────────── */
+.cs-item-ic.sched { background: rgba(255, 55, 95, .16); color: #ff375f; }
+.sched-tip { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--panel); color: var(--dim); font-size: 14px; line-height: 1.45; }
+.sched-tip svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent-text); }
+.sched-tip b { color: var(--text); }
+.sched-tool .sched-host { min-height: 60vh; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg2); }
