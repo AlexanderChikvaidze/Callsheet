@@ -1,9 +1,9 @@
 // Script Analyzer: reads a screenplay (PDF, Final Draft .fdx, Fountain / plain text) on your device —
 // nothing is uploaded — and breaks it down: scenes, page eighths, characters, locations, runtime.
-// Can send the scenes straight to a project server's stripboard.
-import { db, collection, doc, getDoc, getDocs, query, where, runTransaction } from "../fb.js";
+// Can send the scenes straight to a stripboard: your own schedule or a project server's.
+import { db, collection, doc, getDoc, getDocs, query, where, runTransaction, serverTimestamp } from "../fb.js";
 import { h, icon, modal, field, select, chips, busy, fail, toast, empty, rid, plural } from "../ui.js";
-import { toolHead, download, csv, printNode } from "./tool-kit.js";
+import { toolHead, download, csv, printNode, listSaved, newId } from "./tool-kit.js";
 import { fmtPages } from "./schedule.js";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
@@ -138,18 +138,28 @@ export function renderScript(view, ctx) {
 
   // ── send scenes + cast to a project server's stripboard ──
   async function sendModal(r) {
-    const body = h("div", { class: "stack" }, h("div", { class: "dim" }, "Finding servers you can schedule…"));
-    let servers = [];
+    const body = h("div", { class: "stack" }, h("div", { class: "dim" }, "Finding schedules…"));
+    let servers = [], mine = [];
     const where2 = chips(["Board", "Boneyard"], ["Board"], { single: true, segmented: true });
     const replace = h("input", { type: "checkbox" });
     let sel = null;
     const go = h("button", { class: "btn primary", disabled: true, onclick: async () => {
       busy(go, true, "Sending…");
       try {
-        const n = await toStripboard(sel.value, r, where2.value()[0] === "Boneyard" ? "boneyard" : "board", replace.checked);
+        const [k, id0] = sel.value.split(":");
+        const list = where2.value()[0] === "Boneyard" ? "boneyard" : "board";
+        if (k !== "s") {                                       // one of your own schedules (or a new one)
+          const id = k === "new" ? newId() : id0;
+          const ref = doc(db, "users", ctx.uid, "tools", id);
+          const n = await toStripboard(ref, r, list, replace.checked, k === "new" ? { kind: "schedule", title: (r.title || "Script").slice(0, 120), updatedAt: serverTimestamp() } : null);
+          m.close(); toast(`${plural(n, "scene")} added to the schedule`);
+          location.hash = `#/tools/schedule/${id}`;
+          return;
+        }
+        const n = await toStripboard(doc(db, "servers", id0, "schedule", "main"), r, list, replace.checked);
         m.close(); toast(`${plural(n, "scene")} added to the stripboard`);
-        const chans = await getDocs(query(collection(db, "servers", sel.value, "channels"), where("name", "==", "scheduling"))).catch(() => null);
-        location.hash = `#/s/${sel.value}${chans?.docs[0] ? "/" + chans.docs[0].id : ""}`;
+        const chans = await getDocs(query(collection(db, "servers", id0, "channels"), where("name", "==", "scheduling"))).catch(() => null);
+        location.hash = `#/s/${id0}${chans?.docs[0] ? "/" + chans.docs[0].id : ""}`;
       } catch (e) {
         busy(go, false);
         fail(e.code === "permission-denied" ? new Error("Only the server owner and people with schedule edit access can change the stripboard.") : e);
@@ -157,30 +167,27 @@ export function renderScript(view, ctx) {
     } }, "Send");
     const m = modal({ title: "Send to stripboard", body, actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), go] });
     try {
-      const snap = await getDocs(query(collection(db, "servers"), where("members", "array-contains", ctx.uid)));
+      const [snap, own] = await Promise.all([getDocs(query(collection(db, "servers"), where("members", "array-contains", ctx.uid))), listSaved("schedule").catch(() => [])]);
+      mine = own;
       const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       for (const s of all) {
         if (s.ownerId === ctx.uid) { servers.push(s); continue; }
         try { if (((await getDoc(doc(db, "servers", s.id, "schedule", "main"))).data()?.editors || []).includes(ctx.uid)) servers.push(s); } catch {}
       }
     } catch (e) { body.replaceChildren(h("p", { class: "sa-err" }, e.message)); return; }
-    if (!servers.length) {
-      body.replaceChildren(h("p", { class: "muted" }, "You don't own a server or have schedule access on one. Post a project — it gets a server with a #scheduling stripboard — or ask a project's owner for edit access."));
-      return;
-    }
     servers.sort((a, b) => (b.projectId ? 1 : 0) - (a.projectId ? 1 : 0));
-    sel = select(servers.map((s) => [s.id, s.name]), servers[0].id);
+    const opts = [["new:", "New schedule (only you)"], ...mine.map((x) => ["p:" + x.id, `${x.title || "Untitled"} (my schedule)`]), ...servers.map((x) => ["s:" + x.id, `${x.name} (server, shared)`])];
+    sel = select(opts, servers[0] ? "s:" + servers[0].id : opts[0][0]);
     body.replaceChildren(
       h("p", { class: "muted" }, `${plural(r.scenes.length, "scene")} and ${plural(r.chars.length, "character")} will be added. Characters become the cast list, numbered by size of role.`),
-      field("Project server", sel),
+      field("Send to", sel),
       field("Put scenes on", where2.el),
       h("label", { class: "check" }, replace, h("span", {}, h("b", {}, "Replace what's there"), " — clears the current strips first.")));
     go.disabled = false;
   }
 }
 
-async function toStripboard(sid, r, list, replace) {
-  const ref = doc(db, "servers", sid, "schedule", "main");
+async function toStripboard(ref, r, list, replace, extra = null) {
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const d = snap.exists() ? snap.data() : { board: [], boneyard: [], cast: [], startDate: "", skipWeekends: true };
@@ -198,7 +205,7 @@ async function toStripboard(sid, r, list, replace) {
     }));
     d[list] = [...d[list], ...strips];
     if (snap.exists()) tx.update(ref, { board: d.board, boneyard: d.boneyard, cast: d.cast });
-    else tx.set(ref, d);
+    else tx.set(ref, { ...d, ...(extra || {}) });
     return strips.length;
   });
 }
