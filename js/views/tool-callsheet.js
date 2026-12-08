@@ -256,41 +256,47 @@ async function editor(view, ctx, id) {
   // ── import a shoot day from a project server ──
   async function importModal(presetSid) {
     const body = h("div", { class: "stack" }, h("div", { class: "dim" }, "Loading your servers…"));
-    let servers = [], schedule = null, picked = null, sel = null, optScenes = null, optCrew = null;
+    let servers = [], mine = [], schedule = null, picked = null, sel = null, optScenes = null, optCrew = null, crewRow = null;
+    const source = () => { const [k, sid] = sel.value.split(":"); return k === "p" ? { personal: true, id: null, sched: sid, name: mine.find((x) => x.id === sid)?.title || "" } : servers.find((x) => x.id === sid); };
     const go = h("button", { class: "btn primary", disabled: true, onclick: async () => {
       busy(go, true, "Importing…");
       try {
-        const server = servers.find((s) => s.id === sel.value);
-        await applyImport(server, schedule, picked, { scenes: optScenes.checked, crew: optCrew.checked });
+        const server = source();
+        await applyImport(server, schedule, picked, { scenes: optScenes.checked, crew: optCrew.checked && !server.personal });
         m.close(); toast("Imported");
       } catch (e) { fail(e); busy(go, false); }
     } }, "Import");
     const m = modal({ title: "Import a shoot day", cls: "wide", body, actions: [h("button", { class: "btn ghost", onclick: () => m.close() }, "Cancel"), go] });
     try {
-      const snap = await getDocs(query(collection(db, "servers"), where("members", "array-contains", ctx.uid)));
+      const [snap, own] = await Promise.all([getDocs(query(collection(db, "servers"), where("members", "array-contains", ctx.uid))), listSaved("schedule").catch(() => [])]);
       servers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      mine = own;
     } catch (e) { body.replaceChildren(errorBox(e)); return; }
-    if (!servers.length) { body.replaceChildren(h("p", { class: "muted" }, "You're not in any servers yet. Post a project and its server comes with a stripboard schedule.")); return; }
+    if (!servers.length && !mine.length) { body.replaceChildren(h("p", { class: "muted" }, "No schedules yet. Make one in Tools → Schedule, or post a project — its server comes with a shared stripboard.")); return; }
     servers.sort((a, b) => (b.projectId ? 1 : 0) - (a.projectId ? 1 : 0) || a.name.localeCompare(b.name));
-    sel = select(servers.map((s) => [s.id, s.name]), presetSid || cs.serverId || servers[0].id);
+    const opts = [...servers.map((x) => ["s:" + x.id, x.name]), ...mine.map((x) => ["p:" + x.id, `${x.title || "Untitled"} (my schedule)`])];
+    const pre = presetSid ? "s:" + presetSid : cs.serverId ? "s:" + cs.serverId : cs.schedId ? "p:" + cs.schedId : opts[0][0];
+    sel = select(opts, opts.some((o) => o[0] === pre) ? pre : opts[0][0]);
     const days = h("div", { class: "cs-days" });
     optScenes = h("input", { type: "checkbox", checked: true });
     optCrew = h("input", { type: "checkbox", checked: true });
     go.disabled = false;
-    body.replaceChildren(field("Project server", sel), days,
-      h("label", { class: "check" }, optScenes, h("span", {}, h("b", {}, "Scenes & cast"), " from the stripboard")),
-      h("label", { class: "check" }, optCrew, h("span", {}, h("b", {}, "Crew"), " — everyone with a position on the server")));
+    crewRow = h("label", { class: "check" }, optCrew, h("span", {}, h("b", {}, "Crew"), " — everyone with a position on the server"));
+    body.replaceChildren(field("Schedule", sel), days,
+      h("label", { class: "check" }, optScenes, h("span", {}, h("b", {}, "Scenes & cast"), " from the stripboard")), crewRow);
     async function loadDays() {
       days.replaceChildren(h("div", { class: "dim small" }, "Loading schedule…"));
       picked = null;
+      const src = source();
+      crewRow.hidden = !!src.personal;
       try {
-        const s = await getDoc(doc(db, "servers", sel.value, "schedule", "main"));
+        const s = await getDoc(src.personal ? doc(db, "users", ctx.uid, "tools", src.sched) : doc(db, "servers", src.id, "schedule", "main"));
         schedule = s.exists() ? s.data() : null;
       } catch { schedule = null; }
       const list = splitDays(schedule);
-      if (!list.length) { days.replaceChildren(h("p", { class: "dim small" }, "This server has no scenes on its stripboard yet. You can still import the crew.")); return; }
+      if (!list.length) { days.replaceChildren(h("p", { class: "dim small" }, src.personal ? "This schedule has no scenes yet." : "This server has no scenes on its stripboard yet. You can still import the crew.")); return; }
       days.replaceChildren(h("div", { class: "field-label" }, "Shoot day"), h("div", { class: "cs-day-list" }, list.map((d) => h("button", {
-        type: "button", class: `cs-day ${d.n === cs.dayNum && sel.value === cs.serverId ? "on" : ""}`,
+        type: "button", class: "cs-day",
         onclick: (e) => { picked = d; days.querySelectorAll(".cs-day").forEach((b) => b.classList.remove("on")); e.currentTarget.classList.add("on"); },
       }, h("b", {}, `Day ${d.n}`), h("span", {}, d.date ? d.date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "No date set"),
         h("small", {}, `${plural(d.scenes.length, "scene")} · ${fmtPages(d.pages)} pgs`)))));
@@ -302,7 +308,8 @@ async function editor(view, ctx, id) {
   }
 
   async function applyImport(server, schedule, day, opts) {
-    cs.serverId = server.id; cs.serverName = server.name;
+    if (server.personal) { cs.schedId = server.sched; if (!cs.title) cs.title = server.name; }
+    else { cs.serverId = server.id; cs.serverName = server.name; }
     if (!cs.title) cs.title = server.name;
     if (opts.scenes && day) {
       const castList = schedule?.cast || [];
