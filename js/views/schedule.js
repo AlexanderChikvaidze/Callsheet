@@ -10,7 +10,7 @@ const ELEMENTS = [
   ["vehicles", "Vehicles"], ["sfx", "Special Effects"], ["equipment", "Special Equipment"], ["sound", "Sound / Music"],
 ];
 const BANNER_COLORS = [["#ff9f0a", "Orange"], ["#ff453a", "Red"], ["#bf5af2", "Purple"], ["#64d2ff", "Cyan"], ["#8e8e93", "Gray"]];
-const EMPTY = () => ({ board: [], boneyard: [], cast: [], startDate: "", skipWeekends: true });
+export const EMPTY = () => ({ board: [], boneyard: [], cast: [], startDate: "", skipWeekends: true });
 
 // ── helpers ───────────────────────────────────────────────────
 export function fmtPages(e = 0) {
@@ -40,12 +40,12 @@ const fmtDate = (d) => d ? d.toLocaleDateString([], { weekday: "short", month: "
 const castIds = (s, cast) => (s.cast || []).map((id) => cast.find((c) => c.id === id)).filter(Boolean).map((c) => c.num).sort((a, b) => a - b).join(", ");
 
 // ── main ──────────────────────────────────────────────────────
-export function mountSchedule(host, ctx, { sid, server }) {
+export function mountSchedule(host, ctx, { sid, server, ref: ownRef = null, personal = false }) {
   // Owner always edits; the owner can give edit access to other members. Everyone else sees the schedule document.
   const isOwner = () => server()?.ownerId === ctx.uid;
   const canEdit = () => isOwner() || (data.editors || []).includes(ctx.uid);
   let preview = false;
-  const ref = doc(db, "servers", sid, "schedule", "main");
+  const ref = ownRef || doc(db, "servers", sid, "schedule", "main");
   let data = EMPTY();
   let dragging = false, pending = null, loaded = false;
 
@@ -68,8 +68,8 @@ export function mountSchedule(host, ctx, { sid, server }) {
       h("div", { class: "grow" }),
       editor && !preview ? tb("users", "Cast", castModal, "ghost") : null,
       editor && !preview ? tb("sliders", "Dates", settingsModal, "ghost") : null,
-      isOwner() && !preview ? tb("lock", "Access", accessModal, "ghost") : null,
-      editor ? tb(preview ? "edit" : "feed", preview ? "Back to editing" : "Preview", () => { preview = !preview; render(); }, preview ? "primary" : "ghost") : null,
+      isOwner() && !personal && !preview ? tb("lock", "Access", accessModal, "ghost") : null,
+      editor && !personal ? tb(preview ? "edit" : "feed", preview ? "Back to editing" : "Preview", () => { preview = !preview; render(); }, preview ? "primary" : "ghost") : null,
       !preview ? tb("users", "Day out of Days", doodModal, "ghost") : null,
       tb("file", "Print", printBoard, "ghost"),
     ].flat().filter(Boolean));
@@ -135,13 +135,13 @@ export function mountSchedule(host, ctx, { sid, server }) {
     boneWrap.querySelector(".sb-bone-count").textContent = data.boneyard.length || "";
 
     const bonePages = data.boneyard.reduce((a, s) => a + (s.pages || 0), 0);
-    summary.replaceChildren(
+    summary.replaceChildren(...[
       stat(days, days === 1 ? "shoot day" : "shoot days"),
       stat(fmtPages(totalPages), "pages scheduled"),
       stat(totalScenes, totalScenes === 1 ? "scene" : "scenes"),
       data.boneyard.length ? stat(fmtPages(bonePages), "pgs in boneyard") : null,
       data.startDate ? stat(fmtDate(dayDate(data.startDate, 1, data.skipWeekends)), "first day") : null,
-    );
+    ].filter(Boolean));
 
     // FLIP: strips that moved glide to their new place
     host.querySelectorAll(".strip[data-id]").forEach((el) => {
